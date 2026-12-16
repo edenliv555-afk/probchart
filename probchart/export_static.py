@@ -14,21 +14,27 @@ sys.path.insert(0, str(HERE))
 import app as A  # noqa: E402
 
 EXTRA = ["SPY", "QQQ", "IWM", "DIA"]
+WATCH = HERE / "watchlist.txt"  # one symbol per line: extra stocks to compute for the app (edit on github.com)
+if WATCH.exists():
+    EXTRA += [w.strip().upper() for w in WATCH.read_text(encoding="utf-8").splitlines()
+              if w.strip() and not w.strip().startswith("#") and w.strip().upper() not in EXTRA][:60]
 OUT = Path(os.getenv("SITE_DIR", str(HERE.parent / "site"))) / "data"
 
 
 def unlock_simfin():
-    """The repo holds the SimFin extract encrypted; decrypt it with the Alpaca secret before the long-term module reads it."""
-    enc = HERE.parent / "data_cache" / "simfin_extract" / "us-income-annual.csv.enc"
-    out = enc.with_suffix("")
-    if out.exists() or not enc.exists() or not os.getenv("ALPACA_SECRET_KEY"):
+    """Licensed data sits encrypted in the public repo (SimFin extract, sector map); decrypt with the Alpaca secret."""
+    if not os.getenv("ALPACA_SECRET_KEY"):
         return
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-    b = enc.read_bytes()
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=b[:16], iterations=210000).derive(os.environ["ALPACA_SECRET_KEY"].encode())
-    out.write_bytes(AESGCM(key).decrypt(b[16:28], b[28:], None))
+    for enc in [HERE.parent / "data_cache" / "simfin_extract" / "us-income-annual.csv.enc", HERE / "sectors.json.enc"]:
+        out = enc.with_suffix("")
+        if out.exists() or not enc.exists():
+            continue
+        b = enc.read_bytes()
+        key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=b[:16], iterations=210000).derive(os.environ["ALPACA_SECRET_KEY"].encode())
+        out.write_bytes(AESGCM(key).decrypt(b[16:28], b[28:], None))
 
 
 def main():
@@ -37,7 +43,7 @@ def main():
     print("building models...", flush=True)
     A.build()
     print(f"models ready {time.time() - t0:.0f}s, computing {len(A._state.get('universe_syms', []))} stocks", flush=True)
-    syms = list(A._state.get("universe_syms", [])) + EXTRA
+    syms = list(dict.fromkeys(list(A._state.get("universe_syms", [])) + EXTRA))
     (OUT / "s").mkdir(parents=True, exist_ok=True)
     spy_last = A.get_hist("SPY").index[-1].strftime("%Y-%m-%d")
     rows, recs = [], []

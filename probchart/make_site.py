@@ -63,9 +63,19 @@ function vprofJS(d,start,end){
     poc:r2(mid[poc]),vah:r2(edges[b+1]),val:r2(edges[a]),va:[a,b],last:r2(last),pos,dist_poc:Math.round((last/mid[poc]-1)*1000)/10,
     delta_ratio:T?Math.round(delta/T*1000)/10:0,cum_delta:Math.round(run/1e4)/100,ret:Math.round((last/c.c[idx[0]]-1)*1000)/10,hi:r2(hi),lo:r2(lo),est:false};
 }
+function showStale(){try{
+  if(!IDX||document.getElementById('stale'))return;
+  const m=String(IDX.updated).match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/);if(!m)return;
+  const nyNow=new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'})),then=new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]);
+  const h=(nyNow-then)/36e5,lim=[0,1].includes(nyNow.getDay())||(nyNow.getDay()==6)?80:45;
+  if(h<lim)return;
+  const d=document.createElement('div');d.id='stale';d.className='caution';d.style.margin='8px 12px';
+  d.textContent=`שים לב: הנתונים לא עודכנו כבר ${Math.round(h)} שעות. ייתכן שהעדכון האוטומטי ב-GitHub נכשל.`;
+  document.querySelector('.titlebar').before(d)}catch(e){}}
 async function api(path){try{
   const u=new URL(path,location.href),q=u.searchParams,sym=(q.get('symbol')||'').toUpperCase(),p=u.pathname;
-  if(p.endsWith('/api/summary')){let d;try{d=await sumOf(sym)}catch(e){return {error:`${sym} לא זמין באפליקציה. בחר מניה מהלשונית "כל המניות".`}}
+  if(p.endsWith('/api/summary')){let d;try{d=await sumOf(sym)}catch(e){return {error:`${sym} לא נמצאת באפליקציה. אפשר לבחור מניה מהלשונית "כל המניות", או להוסיף אותה לקובץ watchlist.txt ב-GitHub (היא תופיע אחרי העדכון הבא).`}}
+    if(!IDX){try{IDX=await getJ('data/index.json')}catch(e){}}showStale();
     return sliceSum(d,+q.get('days')||365)}
   if(p.endsWith('/api/long')){try{const d=await sumOf(sym);return d.b||{error:'אין נתוני טווח ארוך'}}catch(e){return {error:`${sym} לא זמין באפליקציה.`}}}
   if(p.endsWith('/api/leanlog'))return await getJ('data/leanlog.json');
@@ -88,7 +98,7 @@ async function loadList(){
    <table><tr><th>מניה</th><th>מחיר · היום</th><th>נטייה</th><th>ציון</th></tr>
    ${IDX.rows.map(r=>`<tr style="cursor:pointer" onclick="S.sym='${safe(r.sym)}';setTab('sum')"><td><b>${safe(r.sym)}</b>${r.earn?' ⚠':''}</td><td>${N('$'+f(r.price,2))} <span class="${r.chg>=0?'up':'dn'}" style="white-space:nowrap">${N(sg(r.chg)+f(r.chg,1)+'%')}</span></td><td class="${col(r.line)}" style="white-space:nowrap">${short(r.line)}</td><td>${N(sg(r.score)+f(r.score*100,0))}</td></tr>`).join('')}</table>
    <div class="caution" style="margin-top:10px">⚠ = דוח רבעוני משוער בשבוע הקרוב. הציון מחושב כל ערב אחרי הסגירה, לפי הספר, ואינו ייעוץ השקעות.</div></section>`;
-  $('st').textContent='נתונים נכונים ל־'+IDX.updated;
+  $('st').textContent='נתונים נכונים ל־'+IDX.updated;showStale();
 }
 """
 

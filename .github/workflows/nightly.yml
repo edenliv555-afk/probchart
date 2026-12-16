@@ -19,8 +19,23 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+      - name: check secrets
+        id: chk
+        env:
+          K: ${{ secrets.ALPACA_API_KEY_ID }}
+          S: ${{ secrets.ALPACA_SECRET_KEY }}
+          P: ${{ secrets.APP_PASSWORD }}
+        run: |
+          if [ -z "$K" ] || [ -z "$S" ] || [ -z "$P" ]; then
+            echo "::warning::Secrets ALPACA_API_KEY_ID, ALPACA_SECRET_KEY and APP_PASSWORD are needed. Nothing was computed or published."
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.chk.outputs.ok == '1'
+        run: pip install -r requirements.txt
       - name: compute
+        if: steps.chk.outputs.ok == '1'
         env:
           CLOUD: "1"
           HIST_START: "2016-01-01"
@@ -33,13 +48,17 @@ jobs:
           python probchart/export_static.py
           python probchart/make_site.py
       - name: save live record
+        if: steps.chk.outputs.ok == '1'
         run: |
           git config user.name "probchart-bot"
           git config user.email "probchart-bot@users.noreply.github.com"
           git add probchart/live_log
-          git diff --cached --quiet || (git commit -m "live record $(date -u +%F)" && git push)
+          git diff --cached --quiet || (git commit -m "live record $(date -u +%F)" && git pull --rebase -q && git push)
       - name: publish app
+        if: steps.chk.outputs.ok == '1'
         run: |
+          # never publish readable data: every data file must be encrypted
+          if find site/data -name "*.json" ! -name key.json | grep -q .; then echo "unencrypted data found, not publishing"; exit 1; fi
           cd site
           git init -q -b gh-pages
           git add -A

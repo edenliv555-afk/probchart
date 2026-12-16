@@ -1,0 +1,3 @@
+# Extra symbols for the phone app, one per line (on top of the fixed 150).
+# Example:
+# PLTR
