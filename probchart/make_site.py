@@ -41,7 +41,7 @@ function sliceSum(d,days){
   const c=d.c,n=c.dates.length,last=new Date(c.dates[n-1]),from=new Date(last-days*864e5);
   let i0=c.dates.findIndex(x=>new Date(x)>=from);if(i0<0)i0=0;
   const cc={};for(const k in c)cc[k]=Array.isArray(c[k])&&c[k].length===n?c[k].slice(i0):c[k];
-  return {a:d.a,b:d.b,c:cc,nw:d.nw,lean:d.lean};
+  return {a:d.a,b:d.b,c:cc,nw:d.nw,lean:d.lean,sp:d.sp};
 }
 function vprofJS(d,start,end){
   const c=d.c,idx=c.dates.map((x,i)=>i).filter(i=>c.dates[i]>=start&&c.dates[i]<=end);
