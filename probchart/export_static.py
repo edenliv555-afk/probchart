@@ -70,7 +70,8 @@ def main():
         (OUT / "s" / f"{s}.json").write_text(json.dumps(r, ensure_ascii=False, default=A._jdef, separators=(",", ":")), encoding="utf-8")
         L, c = r["lean"], r["c"]
         rows.append({"sym": s, "price": c["price"], "chg": c["chg"], "score": L["score"], "line": L["line"],
-                     "earn": bool(L["earn_soon"]), "sector": (c.get("sect") or {}).get("sector")})
+                     "earn": bool(L["earn_soon"]), "sector": (c.get("sect") or {}).get("sector"),
+                     **{k: round(v, 3) for k, v in ((r.get("sp") or {}).get("today") or {}).items() if k in ("z1", "vr", "pos52")}})
         if s not in EXTRA and c.get("dates", [""])[-1] == spy_last:
             recs.append({"date": spy_last, "logged_at": now.strftime("%Y-%m-%d %H:%M"), "sym": s, "price": c["price"],
                          "score": L["score"], "line": L["line"], "earn_soon": int(L["earn_soon"]),

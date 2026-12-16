@@ -89,12 +89,26 @@ async function api(path){try{
   d.innerHTML=`<span>להתקנה כאפליקציה: ${ios?'בספארי לחץ על כפתור השיתוף ואז "הוסף למסך הבית"':'בכרום לחץ על ⋮ ואז "הוספה למסך הבית"'}.</span><button id="instx" style="min-width:44px;min-height:36px">הבנתי</button>`;
   document.querySelector('.titlebar').before(d);$('instx').onclick=()=>{d.remove();try{localStorage.pcinst=1}catch(e){}}
 }catch(e){}})();
+function unusualHTML(rows,safe){
+  if(!rows.some(r=>r.z1!=null))return '';
+  const chip=(r,txt,cls)=>`<span class="${cls||''}" style="cursor:pointer;display:inline-block;margin:3px 3px;padding:4px 10px;border:1px solid var(--bd2);border-radius:999px;white-space:nowrap" onclick="S.sym='${safe(r.sym)}';setTab('sum')"><b>${safe(r.sym)}</b> ${N(txt)}</span>`;
+  const grp=(title,hint,list)=>`<div style="margin:10px 0"><b>${title}</b> <span class="mut">(${list.length})</span><div class="mut" style="font-size:12.5px">${hint}</div><div style="margin-top:4px">${list.length?list.join(''):'<span class="mut">אין היום</span>'}</div></div>`;
+  const mv=rows.filter(r=>r.z1!=null&&Math.abs(r.z1)>=2.5).sort((a,b)=>Math.abs(b.z1)-Math.abs(a.z1)).map(r=>chip(r,sg(r.chg)+f(r.chg,1)+'%',r.chg>=0?'up':'dn'));
+  const vs=rows.filter(r=>r.vr!=null&&r.vr>=1.5).sort((a,b)=>b.vr-a.vr).map(r=>chip(r,'×'+f(r.vr,1)));
+  const hi=rows.filter(r=>r.pos52!=null&&r.pos52>=0.98).map(r=>chip(r,'שיא','up')),lo=rows.filter(r=>r.pos52!=null&&r.pos52<=0.02).map(r=>chip(r,'שפל','dn'));
+  const er=rows.filter(r=>r.earn).map(r=>chip(r,'דוח'));
+  return `<section class="card sec"><h2>מה חריג היום</h2><p class="sub">מניות שקרה בהן משהו יוצא דופן היום, כדי לדעת איפה להסתכל. זה לא תחזית, ולא סימן לקנייה או למכירה.</p>
+   ${grp('דוח רבעוני בשבוע הקרוב','התנודה סביב דוח גדולה בדרך כלל מהרגיל',er)}
+   ${grp('תנועה חריגה היום','שינוי של 2.5 סטיות תקן ומעלה ביחס לתנודתיות הרגילה של המניה (בהתפלגות רגילה נדיר, ובמניות קורה יותר)',mv)}
+   ${grp('קפיצת תנודתיות','התנודתיות האחרונה פי 1.5 ומעלה מהרגיל שלה בשנה האחרונה',vs)}
+   ${grp('בקצה הטווח של 52 שבועות','בשיא או בשפל של השנה האחרונה',hi.concat(lo))}</section>`;
+}
 async function loadList(){
   if(!IDX){try{IDX=await getJ('data/index.json')}catch(e){fail('אין חיבור לאינטרנט');return}}
   const col=k=>k.includes('קנייה')?'up':(k.includes('מכירה')?'dn':''),
     short=k=>k.replace('נטייה חזקה למכירה','מכירה חזקה').replace('נטייה חזקה לקנייה','קנייה חזקה').replace('נטייה למכירה','מכירה').replace('נטייה לקנייה','קנייה'),
     safe=x=>String(x).replace(/[^A-Z0-9.\-]/gi,'');
-  $('app').innerHTML=`<section class="card sec"><h2>כל המניות לפי הציון</h2><p class="sub">נתונים נכונים ל־<bdi dir="ltr">${String(IDX.updated).replace(/[&<>"']/g,"")}</bdi>. לחץ על מניה לפירוט.</p>
+  $('app').innerHTML=unusualHTML(IDX.rows,safe)+`<section class="card sec"><h2>כל המניות לפי הציון</h2><p class="sub">נתונים נכונים ל־<bdi dir="ltr">${String(IDX.updated).replace(/[&<>"']/g,"")}</bdi>. לחץ על מניה לפירוט.</p>
    <table><tr><th>מניה</th><th>מחיר · היום</th><th>נטייה</th><th>ציון</th></tr>
    ${IDX.rows.map(r=>`<tr style="cursor:pointer" onclick="S.sym='${safe(r.sym)}';setTab('sum')"><td><b>${safe(r.sym)}</b>${r.earn?' ⚠':''}</td><td>${N('$'+f(r.price,2))} <span class="${r.chg>=0?'up':'dn'}" style="white-space:nowrap">${N(sg(r.chg)+f(r.chg,1)+'%')}</span></td><td class="${col(r.line)}" style="white-space:nowrap">${short(r.line)}</td><td>${N(sg(r.score)+f(r.score*100,0))}</td></tr>`).join('')}</table>
    <div class="caution" style="margin-top:10px">⚠ = דוח רבעוני משוער בשבוע הקרוב. הציון מחושב כל ערב אחרי הסגירה, לפי הספר, ואינו ייעוץ השקעות.</div></section>`;
