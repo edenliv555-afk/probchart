@@ -140,7 +140,7 @@ def icons():
 
 def encrypt_data():
     """If APP_PASSWORD is set: gzip + AES-GCM every data/*.json into .bin (the site repo is public, the data is not)."""
-    pw = os.getenv("APP_PASSWORD")
+    pw = (os.getenv("APP_PASSWORD") or "").strip()
     d = SITE / "data"
     files = [f for f in d.rglob("*.json") if f.name != "key.json"] if d.exists() else []
     if not pw or not files:  # nothing new to encrypt (never re-salt over existing .bin files)
