@@ -1,0 +1,47 @@
+name: update
+on:
+  schedule:
+    - cron: "45 21 * * 1-5"        # after the US close: full update + live record
+    - cron: "40 14,16,18 * * 1-5"  # during the session: refresh prices and scores
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: compute
+        env:
+          CLOUD: "1"
+          HIST_START: "2016-01-01"
+          SITE_DIR: ${{ github.workspace }}/site
+          PYTHONIOENCODING: utf-8
+          ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+        run: |
+          python probchart/export_static.py
+          python probchart/make_site.py
+      - name: save live record
+        run: |
+          git config user.name "probchart-bot"
+          git config user.email "probchart-bot@users.noreply.github.com"
+          git add probchart/live_log
+          git diff --cached --quiet || (git commit -m "live record $(date -u +%F)" && git push)
+      - name: publish app
+        run: |
+          cd site
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name=probchart-bot -c user.email=probchart-bot@users.noreply.github.com commit -qm "app $(date -u +%F_%H%M)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

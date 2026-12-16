@@ -1,0 +1,171 @@
+"""Builds the phone app (static site) from the same page the local server shows.
+The page's api() is swapped for one that reads the nightly JSON files in data/. Output: site/ (index.html, manifest, icons)."""
+import json
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+import app as A  # noqa: E402
+
+SITE = Path(os.getenv("SITE_DIR", str(HERE.parent / "site")))
+
+SHIM = r"""
+const SD={};let IDX=null,KEYP=null,ENC=null;
+function askPass(msg){return new Promise(res=>{
+  $('app').innerHTML=`<section class="card sec" style="max-width:420px;margin:30px auto"><h2>כניסה</h2><p class="sub">${msg||'הנתונים מוצפנים. הקלד את הסיסמה פעם אחת, והיא תישמר בטלפון הזה.'}</p>
+   <form id="pf"><input id="pw" type="password" autocomplete="current-password" style="width:100%;font-size:16px;padding:12px" placeholder="סיסמה"><button class="pri" style="margin-top:10px;width:100%;padding:12px">כניסה</button></form></section>`;
+  $('pf').onsubmit=e=>{e.preventDefault();const v=$('pw').value;if(v)res(v)};$('pw').focus()})}
+async function getKey(){
+  if(KEYP)return KEYP;
+  let pw=null;try{pw=localStorage.pcpw}catch(e){}
+  if(!pw)pw=await askPass();
+  const te=new TextEncoder(),base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+  KEYP=crypto.subtle.deriveKey({name:'PBKDF2',salt:Uint8Array.from(atob(ENC.salt),c=>c.charCodeAt(0)),iterations:ENC.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  KEYP.pw=pw;return KEYP}
+async function getJ(u){
+  if(ENC===null){try{const r=await fetch('data/key.json',{cache:'no-cache'});ENC=r.ok?await r.json():false}catch(e){ENC=false}}
+  if(!ENC){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);return r.json()}
+  const r=await fetch(u.replace(/\.json$/,'.bin'),{cache:'no-cache'});if(!r.ok)throw new Error(r.status);
+  const b=new Uint8Array(await r.arrayBuffer());
+  for(let t=0;t<3;t++){const kp=getKey(),k=await kp;
+    try{const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
+      try{localStorage.pcpw=kp.pw||localStorage.pcpw}catch(e){}
+      const txt=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();return JSON.parse(txt)}
+    catch(e){KEYP=null;try{delete localStorage.pcpw}catch(_){}
+      const pw=await askPass('סיסמה שגויה, נסה שוב.');try{localStorage.pcpw=pw}catch(_){}}}
+  throw new Error('סיסמה שגויה')}
+async function sumOf(sym){if(!SD[sym])SD[sym]=await getJ('data/s/'+encodeURIComponent(sym)+'.json');return SD[sym]}
+function sliceSum(d,days){
+  const c=d.c,n=c.dates.length,last=new Date(c.dates[n-1]),from=new Date(last-days*864e5);
+  let i0=c.dates.findIndex(x=>new Date(x)>=from);if(i0<0)i0=0;
+  const cc={};for(const k in c)cc[k]=Array.isArray(c[k])&&c[k].length===n?c[k].slice(i0):c[k];
+  return {a:d.a,b:d.b,c:cc,nw:d.nw,lean:d.lean};
+}
+function vprofJS(d,start,end){
+  const c=d.c,idx=c.dates.map((x,i)=>i).filter(i=>c.dates[i]>=start&&c.dates[i]<=end);
+  if(idx.length<2)return {error:'טווח קצר מדי'};
+  const B=40,lo=Math.min(...idx.map(i=>c.l[i])),hi=Math.max(...idx.map(i=>c.h[i]))+1e-9,step=(hi-lo)/B;
+  const edges=[...Array(B+1)].map((_,k)=>lo+k*step),mid=edges.slice(0,-1).map((e,k)=>(e+edges[k+1])/2),buy=Array(B).fill(0),sell=Array(B).fill(0);
+  let run=0;
+  for(const i of idx){const l=c.l[i],h=c.h[i],cl=c.c[i],vol=c.v?(c.v[i]||0):0;
+    let ks=[];for(let k=0;k<B;k++)if(edges[k+1]>l&&edges[k]<h)ks.push(k);
+    if(!ks.length)ks=[Math.min(B-1,Math.max(0,Math.floor((cl-lo)/step)))];
+    const w=vol/ks.length,clv=h<=l?0:((cl-l)-(h-cl))/(h-l);
+    for(const k of ks){buy[k]+=w*(1+clv)/2;sell[k]+=w*(1-clv)/2}run+=vol*clv}
+  const tot=buy.map((b,k)=>b+sell[k]),T=tot.reduce((a,b)=>a+b,0);let poc=tot.indexOf(Math.max(...tot)),a=poc,b=poc,acc=tot[poc];
+  while(acc<0.7*T&&(a>0||b<B-1)){const up=b<B-1?tot[b+1]:-1,dn=a>0?tot[a-1]:-1;if(up>=dn){b++;acc+=tot[b]}else{a--;acc+=tot[a]}}
+  const lastI=idx[idx.length-1],last=c.c[lastI],r2=x=>Math.round(x*100)/100;
+  const pos=last>edges[b+1]?'מעל אזור הערך':(last<edges[a]?'מתחת לאזור הערך':'בתוך אזור הערך');
+  const delta=buy.reduce((s,x)=>s+x,0)-sell.reduce((s,x)=>s+x,0);
+  return {symbol:S.sym,start:c.dates[idx[0]],end:c.dates[lastI],n:idx.length,levels:mid.map(r2),buy:buy.map(x=>Math.round(x/1e3)/1e3),sell:sell.map(x=>Math.round(x/1e3)/1e3),
+    poc:r2(mid[poc]),vah:r2(edges[b+1]),val:r2(edges[a]),va:[a,b],last:r2(last),pos,dist_poc:Math.round((last/mid[poc]-1)*1000)/10,
+    delta_ratio:T?Math.round(delta/T*1000)/10:0,cum_delta:Math.round(run/1e4)/100,ret:Math.round((last/c.c[idx[0]]-1)*1000)/10,hi:r2(hi),lo:r2(lo),est:false};
+}
+async function api(path){try{
+  const u=new URL(path,location.href),q=u.searchParams,sym=(q.get('symbol')||'').toUpperCase(),p=u.pathname;
+  if(p.endsWith('/api/summary')){let d;try{d=await sumOf(sym)}catch(e){return {error:`${sym} לא זמין באפליקציה. בחר מניה מהלשונית "כל המניות".`}}
+    return sliceSum(d,+q.get('days')||365)}
+  if(p.endsWith('/api/long')){try{const d=await sumOf(sym);return d.b||{error:'אין נתוני טווח ארוך'}}catch(e){return {error:`${sym} לא זמין באפליקציה.`}}}
+  if(p.endsWith('/api/leanlog'))return await getJ('data/leanlog.json');
+  if(p.endsWith('/api/vprofile'))return vprofJS(await sumOf(sym),q.get('start'),q.get('end'));
+  return {error:'לא זמין באפליקציה'}
+}catch(e){return {error:'אין חיבור לאינטרנט'}}}
+(function(){try{
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||localStorage.pcinst)return;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),d=document.createElement('div');
+  d.className='caution';d.style.cssText='margin:8px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between';
+  d.innerHTML=`<span>להתקנה כאפליקציה: ${ios?'בספארי לחץ על כפתור השיתוף ואז "הוסף למסך הבית"':'בכרום לחץ על ⋮ ואז "הוספה למסך הבית"'}.</span><button id="instx" style="min-width:44px;min-height:36px">הבנתי</button>`;
+  document.querySelector('.titlebar').before(d);$('instx').onclick=()=>{d.remove();try{localStorage.pcinst=1}catch(e){}}
+}catch(e){}})();
+async function loadList(){
+  if(!IDX){try{IDX=await getJ('data/index.json')}catch(e){fail('אין חיבור לאינטרנט');return}}
+  const col=k=>k.includes('קנייה')?'up':(k.includes('מכירה')?'dn':''),
+    short=k=>k.replace('נטייה חזקה למכירה','מכירה חזקה').replace('נטייה חזקה לקנייה','קנייה חזקה').replace('נטייה למכירה','מכירה').replace('נטייה לקנייה','קנייה'),
+    safe=x=>String(x).replace(/[^A-Z0-9.\-]/gi,'');
+  $('app').innerHTML=`<section class="card sec"><h2>כל המניות לפי הציון</h2><p class="sub">נתונים נכונים ל־<bdi dir="ltr">${String(IDX.updated).replace(/[&<>"']/g,"")}</bdi>. לחץ על מניה לפירוט.</p>
+   <table><tr><th>מניה</th><th>מחיר · היום</th><th>נטייה</th><th>ציון</th></tr>
+   ${IDX.rows.map(r=>`<tr style="cursor:pointer" onclick="S.sym='${safe(r.sym)}';setTab('sum')"><td><b>${safe(r.sym)}</b>${r.earn?' ⚠':''}</td><td>${N('$'+f(r.price,2))} <span class="${r.chg>=0?'up':'dn'}" style="white-space:nowrap">${N(sg(r.chg)+f(r.chg,1)+'%')}</span></td><td class="${col(r.line)}" style="white-space:nowrap">${short(r.line)}</td><td>${N(sg(r.score)+f(r.score*100,0))}</td></tr>`).join('')}</table>
+   <div class="caution" style="margin-top:10px">⚠ = דוח רבעוני משוער בשבוע הקרוב. הציון מחושב כל ערב אחרי הסגירה, לפי הספר, ואינו ייעוץ השקעות.</div></section>`;
+  $('st').textContent='נתונים נכונים ל־'+IDX.updated;
+}
+"""
+
+
+def build_html():
+    s = A.PAGE
+    i = s.index("async function api(path)")
+    j = s.index("\n", i)
+    s = s[:i] + SHIM + s[j:]
+    old_tabs = "[['sum','תמונה כוללת'],['short','טווח קצר · ימים'],['scan','סורק יומי'],['long','טווח ארוך · חודשים'],['live','מעקב חי על הציון'],['about','על המערכת ובדיקות']]"
+    assert old_tabs in s
+    s = s.replace(old_tabs, "[['sum','תמונה כוללת'],['list','כל המניות'],['long','טווח ארוך'],['live','מעקב חי'],['about','על המערכת']]")
+    a = "  if(S.tab=='sum'){await loadSum();return}"
+    assert a in s
+    s = s.replace(a, "  if(!['sum','list','long','live','about'].includes(S.tab))S.tab='sum';\n  if(S.tab=='list'){await loadList();return}\n" + a)
+    a = '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    assert a in s
+    s = s.replace(a, a + '\n<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">'
+                  '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
+                  '<meta name="apple-mobile-web-app-title" content="מכ״ם"><meta name="theme-color" content="#0b111a">')
+    s = s.replace("מתרענן כל דקה", "מתעדכן כמה פעמים ביום")
+    s = s.replace("</style></head>", "@media(max-width:700px){.top{position:static;padding:8px 12px}}\n</style></head>", 1)
+    return s
+
+
+def icons():
+    from PIL import Image, ImageDraw
+    for n in (192, 512):
+        im = Image.new("RGB", (n, n), "#0b111a")
+        d = ImageDraw.Draw(im)
+        w = n // 9
+        bars = [(0.18, 0.55), (0.36, 0.40), (0.54, 0.62), (0.72, 0.28)]
+        for k, (x, top) in enumerate(bars):
+            col = "#34d37a" if k != 2 else "#ff6b6b"
+            d.rounded_rectangle([x * n, top * n, x * n + w, 0.82 * n], radius=w // 3, fill=col)
+        d.line([(0.14 * n, 0.5 * n), (0.38 * n, 0.33 * n), (0.58 * n, 0.45 * n), (0.86 * n, 0.18 * n)], fill="#5aa2ff", width=max(3, n // 40))
+        im.save(SITE / f"icon-{n}.png")
+
+
+def encrypt_data():
+    """If APP_PASSWORD is set: gzip + AES-GCM every data/*.json into .bin (the site repo is public, the data is not)."""
+    pw = os.getenv("APP_PASSWORD")
+    d = SITE / "data"
+    files = [f for f in d.rglob("*.json") if f.name != "key.json"] if d.exists() else []
+    if not pw or not files:  # nothing new to encrypt (never re-salt over existing .bin files)
+        return
+    import base64
+    import gzip
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    salt, it = os.urandom(16), 210000
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=it).derive(pw.encode())
+    aes = AESGCM(key)
+    n = 0
+    for f in files:
+        nonce = os.urandom(12)
+        f.with_suffix(".bin").write_bytes(nonce + aes.encrypt(nonce, gzip.compress(f.read_bytes()), None))
+        f.unlink()
+        n += 1
+    (d / "key.json").write_text(json.dumps({"salt": base64.b64encode(salt).decode(), "iter": it}))
+    print("encrypted", n, "files")
+
+
+def main():
+    SITE.mkdir(parents=True, exist_ok=True)
+    (SITE / "index.html").write_text(build_html(), encoding="utf-8")
+    (SITE / "manifest.json").write_text(json.dumps({
+        "name": "מכ״ם הסתברות", "short_name": "מכ״ם", "start_url": ".", "display": "standalone", "dir": "rtl", "lang": "he",
+        "background_color": "#0b111a", "theme_color": "#0b111a",
+        "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}, ensure_ascii=False), encoding="utf-8")
+    (SITE / ".nojekyll").write_text("")
+    icons()
+    encrypt_data()
+    print("site built:", SITE)
+
+
+if __name__ == "__main__":
+    main()
