@@ -1437,7 +1437,7 @@ async function load(){
   else{r=await api(`/api/long?symbol=${encodeURIComponent(S.sym)}`);
     if(r.error){fail(r.error);return}renderLong(r);$('st').textContent='נתוני דוחות: SimFin · היסטוריה: Sharadar + Alpaca'}
 }
-let DC=[],SC={bb:true,spy:false,ma:true};
+let DC=[],SC={bb:true,spy:false,ma:true,vp:true},VP=null;
 async function loadSum(){
   const r=await api(`/api/summary?symbol=${encodeURIComponent(S.sym)}&days=${S.sdays}`);
   if(r.error){fail(r.error);return}
@@ -1575,7 +1575,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
   <section class="card sec" id="plan">${planHTML(c)}</section>
   <section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>${S.sym}: מחיר ומחוונים</h2><p class="sub" style="margin:0">נרות יומיים, ממוצעים נעים, נפח יחסי, RSI ו-MACD. עמוד עם העכבר על יום לפרטים.</p></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg">${ranges.map(([d,l])=>`<button class="${S.sdays==d?'on':''}" onclick="setRange(${d})">${l}</button>`).join('')}</div>
-   <div class="seg"><button class="${SC.ma?'on':''}" onclick="toggleSC('ma')">ממוצעים</button><button class="${SC.bb?'on':''}" onclick="toggleSC('bb')">בולינגר</button><button class="${SC.spy?'on':''}" onclick="toggleSC('spy')">מול SPY</button></div></div></div>
+   <div class="seg"><button class="${SC.ma?'on':''}" onclick="toggleSC('ma')">ממוצעים</button><button class="${SC.bb?'on':''}" onclick="toggleSC('bb')">בולינגר</button><button class="${SC.spy?'on':''}" onclick="toggleSC('spy')">מול SPY</button><button class="${SC.vp?'on':''}" onclick="toggleSC('vp')">פרופיל נפח</button></div></div></div>
    <div style="height:340px;position:relative;margin-top:10px"><canvas id="d1"></canvas></div>
    <div style="height:90px;position:relative"><canvas id="d2"></canvas></div>
    <div style="height:110px;position:relative"><canvas id="d3"></canvas></div>
@@ -1624,6 +1624,26 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
   drawDash(c);attachSel(c);initSel(c);
 }
 let SEL=null,CUR=null,DRAG=false;
+const vpPlug={id:'vpov',afterDatasetsDraw(ch){
+  if(!SC.vp||!VP||!VP.levels||(VP.symbol&&VP.symbol!=S.sym))return;
+  const y=ch.scales.y,{left,right,top,bottom}=ch.chartArea,g=ch.ctx,n=VP.levels.length,tot=VP.levels.map((_,i)=>VP.buy[i]+VP.sell[i]),mx=Math.max(...tot);
+  if(!(mx>0))return;
+  const step=n>1?Math.abs(VP.levels[1]-VP.levels[0]):1,W=(right-left)*0.22,[va,vb]=VP.va||[-1,-1];
+  g.save();
+  for(let i=0;i<n;i++){
+    const y1=y.getPixelForValue(VP.levels[i]+step/2),y2=y.getPixelForValue(VP.levels[i]-step/2);
+    if(y2<top||y1>bottom)continue;
+    const h=Math.max(1,Math.abs(y2-y1)-1),yy=Math.min(y1,y2)+0.5,wb=W*VP.buy[i]/mx,ws=W*VP.sell[i]/mx,a=i>=va&&i<=vb?0.42:0.2;
+    g.fillStyle=`rgba(52,211,122,${a})`;g.fillRect(right-wb,yy,wb,h);
+    g.fillStyle=`rgba(255,107,107,${a})`;g.fillRect(right-wb-ws,yy,ws,h);
+  }
+  const hl=(v,col,dash,txt)=>{const py=y.getPixelForValue(v);if(py<top||py>bottom)return;g.strokeStyle=col;g.lineWidth=1.3;g.setLineDash(dash);g.beginPath();g.moveTo(left,py);g.lineTo(right,py);g.stroke();
+    g.setLineDash([]);g.font='11px Segoe UI, sans-serif';const tw=g.measureText(txt).width;g.fillStyle='rgba(9,13,19,.8)';g.fillRect(left+2,py-15,tw+8,14);g.fillStyle=col;g.textAlign='left';g.fillText(txt,left+6,py-4)};
+  hl(VP.vah,'rgba(90,162,255,.9)',[5,4],'VAH $'+f(VP.vah,2));
+  hl(VP.val,'rgba(90,162,255,.9)',[5,4],'VAL $'+f(VP.val,2));
+  hl(VP.poc,'#f5b942',[],'POC $'+f(VP.poc,2));
+  g.restore();
+}};
 const selPlug={id:'sel',beforeDatasetsDraw(ch){if(!SEL)return;const x=ch.scales.x,{top,bottom}=ch.chartArea,g=ch.ctx,a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b),xa=x.getPixelForValue(a)-3,xb=x.getPixelForValue(b)+3;g.save();g.fillStyle='rgba(90,162,255,.14)';g.fillRect(xa,top,xb-xa,bottom-top);g.strokeStyle='rgba(90,162,255,.75)';g.lineWidth=1;g.strokeRect(xa,top,xb-xa,bottom-top);g.restore()}};
 window.addEventListener('mouseup',()=>{if(!DRAG||!CUR)return;DRAG=false;if(SEL&&Math.abs(SEL.a-SEL.b)>=2){const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);S.sel={s:CUR.dates[a],e:CUR.dates[b]};loadProfile(S.sel.s,S.sel.e)}else if(S.sel){initSel(CUR)}});
 function attachSel(c){
@@ -1647,6 +1667,7 @@ async function loadProfile(s,e){
   renderProfile(p);
 }
 function renderProfile(p){
+  VP=p;if(DC[0])DC[0].draw();
   const el=$('vpbody');if(!el)return;
   const kv=(k,v,cls,h)=>`<div class="kt"><span>${k}</span><b class="${cls||''}">${v}</b>${h?`<i>${h}</i>`:''}</div>`;
   const dpos=p.delta_ratio>=3?'bull':(p.delta_ratio<=-3?'bear':'neutral');
@@ -1694,7 +1715,7 @@ function drawDash(c){
   const vals=[...c.l,...c.h,...(SC.bb?c.bbu.concat(c.bbl):[]),...(SC.spy?c.spy:[])].filter(v=>v!=null),ymin=Math.floor(Math.min(...vals)*0.985),ymax=Math.ceil(Math.max(...vals)*1.015);
   const pm=(c.patterns||[]).map(p=>({x:Math.max(0,n-1-(p.age_bars||0)),y:p.level||c.c[n-1],d:p.direction,t:p.name_he}));
   if(pm.length)ds.push({type:'line',label:'תבנית',data:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m?m.y:null}),showLine:false,pointStyle:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m&&m.d=='bear'?'triangle':'triangle'}),pointRotation:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m&&m.d=='bear'?180:0}),pointRadius:8,pointBackgroundColor:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m&&m.d=='bear'?R:G}),borderColor:'#fff',order:0});
-  DC[0]=new Chart($('d1'),{type:'bar',plugins:[selPlug],data:{labels:L,datasets:ds},options:base({plugins:{legend:{display:false},tooltip:{...tip,callbacks:{title:t=>t.length?t[0].label:'',label:t=>{if(t.datasetIndex>1&&t.dataset.label!='תבנית')return null;if(t.datasetIndex==0)return null;if(t.datasetIndex==1){const i=t.dataIndex;return [`פתיחה ${f(c.o[i],2)}  גבוה ${f(c.h[i],2)}`,`נמוך ${f(c.l[i],2)}  סגירה ${f(c.c[i],2)}`]}const m=pm.find(p=>p.x==t.dataIndex);return m?m.t:null}}}},scales:{x:xs(false),y:{position:'right',min:ymin,max:ymax,beginAtZero:false,ticks:{callback:v=>'$'+v},grid,afterFit:yw}}})});
+  DC[0]=new Chart($('d1'),{type:'bar',plugins:[selPlug,vpPlug],data:{labels:L,datasets:ds},options:base({plugins:{legend:{display:false},tooltip:{...tip,callbacks:{title:t=>t.length?t[0].label:'',label:t=>{if(t.datasetIndex>1&&t.dataset.label!='תבנית')return null;if(t.datasetIndex==0)return null;if(t.datasetIndex==1){const i=t.dataIndex;return [`פתיחה ${f(c.o[i],2)}  גבוה ${f(c.h[i],2)}`,`נמוך ${f(c.l[i],2)}  סגירה ${f(c.c[i],2)}`]}const m=pm.find(p=>p.x==t.dataIndex);return m?m.t:null}}}},scales:{x:xs(false),y:{position:'right',min:ymin,max:ymax,beginAtZero:false,ticks:{callback:v=>'$'+v},grid,afterFit:yw}}})});
   DC[1]=new Chart($('d2'),{type:'bar',data:{labels:L,datasets:[{label:'נפח יחסי',data:c.rv,backgroundColor:c.c.map((_,i)=>up(i)?'rgba(52,211,122,.55)':'rgba(255,107,107,.55)')}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:t=>`נפח יחסי לממוצע 20 יום: x${f(t.parsed.y,2)}`}}},scales:{x:xs(false),y:{position:'right',min:0,suggestedMax:2.5,ticks:{callback:v=>'x'+v,maxTicksLimit:4},grid,afterFit:yw,title:{display:false}}}})});
   DC[2]=new Chart($('d3'),{type:'line',data:{labels:L,datasets:[{label:'RSI',data:c.rsi,borderColor:'#c084fc',borderWidth:1.4,pointRadius:0},{label:'70',data:L.map(_=>70),borderColor:'rgba(255,107,107,.5)',borderDash:[4,4],borderWidth:1,pointRadius:0},{label:'30',data:L.map(_=>30),borderColor:'rgba(52,211,122,.5)',borderDash:[4,4],borderWidth:1,pointRadius:0}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,filter:t=>t.datasetIndex==0,callbacks:{label:t=>`RSI ${f(t.parsed.y,0)}`}}},scales:{x:xs(false),y:{position:'right',min:0,max:100,ticks:{stepSize:35,callback:v=>v},grid,afterFit:yw}}})});
   DC[3]=new Chart($('d4'),{type:'bar',data:{labels:L,datasets:[{type:'bar',label:'היסטוגרמה',data:c.mhist,backgroundColor:c.mhist.map(v=>v>=0?'rgba(52,211,122,.6)':'rgba(255,107,107,.6)'),order:2},{type:'line',label:'MACD',data:c.macd,borderColor:'#5aa2ff',borderWidth:1.2,pointRadius:0,order:1},{type:'line',label:'סיגנל',data:c.msig,borderColor:'#f5b942',borderWidth:1.2,pointRadius:0,order:1}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,filter:t=>t.datasetIndex==0,callbacks:{label:t=>`MACD ${f(c.macd[t.dataIndex],2)} · סיגנל ${f(c.msig[t.dataIndex],2)} · פער ${f(t.parsed.y,2)}`}}},scales:{x:{ticks:{maxTicksLimit:8},grid,offset:true},y:{position:'right',ticks:{maxTicksLimit:4},grid,afterFit:yw}}})});
