@@ -1088,7 +1088,12 @@ def summary(sym, days=365, news_pages=6):
         fa, fb = ex.submit(analyze, sym, 5, 365), ex.submit(_b)
         fc, fn = ex.submit(lambda: json.loads(json.dumps(chart_data(sym, days), default=str))), ex.submit(_nw)
         a, b, c, nw = fa.result(), fb.result(), fc.result(), fn.result()
-    return {"a": json.loads(json.dumps(a, default=_jdef)), "b": b, "c": c, "nw": nw, "lean": lean_from(a, b, c, nw)}
+    try:
+        import stock_prob as SP
+        sp = json.loads(json.dumps(SP.report(get_hist(sym)), default=_jdef))
+    except Exception as e:
+        sp = {"error": str(e)}
+    return {"a": json.loads(json.dumps(a, default=_jdef)), "b": b, "c": c, "nw": nw, "lean": lean_from(a, b, c, nw), "sp": sp}
 
 
 def _jdef(o):
@@ -1439,7 +1444,7 @@ async function loadSum(){
   const a=r.a,b=r.b,c=r.c;
   if(a.error){fail(a.error);return}
   if(c.error){fail(c.error);return}
-  c.news=r.nw&&!r.nw.error?r.nw:null;c.lean=r.lean;
+  c.news=r.nw&&!r.nw.error?r.nw:null;c.lean=r.lean;c.sp=r.sp;
   renderSum(a,b&&!b.error?b:null,c);$('st').textContent='עודכן '+a.asof+' · מתרענן כל דקה';timer=setTimeout(load,60000);
 }
 async function loadLean(){
@@ -1471,6 +1476,70 @@ async function loadLean(){
 }
 function setRange(d){S.sdays=d;localStorage.sdays=d;load()}
 function toggleSC(k){SC[k]=!SC[k];load()}
+let PC=null;
+function planHTML(c){
+  PC=c;
+  const P=c.price,A=c.stats.atr*P/100,lv=c.levels||{},v6=c.vol60||{},last=a=>{if(!a)return null;for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null};
+  let acct=10000,risk=1;try{acct=+localStorage.pacct||10000;risk=+localStorage.prisk||1}catch(e){}
+  const sc=c.lean.score,dir=sc>=0.2?1:(sc<=-0.2?-1:0);
+  const sup=[['תמיכה 20 יום',lv.sup20],['תמיכה 60 יום',lv.sup60],['תחתית אזור הערך',v6.val],['ממוצע 50',last(c.sma50)],['ממוצע 200',last(c.sma200)],['שפל 52 שבועות',c.stats.lo52]].filter(x=>x[1]!=null);
+  const res=[['התנגדות 20 יום',lv.res20],['התנגדות 60 יום',lv.res60],['ראש אזור הערך',v6.vah],['POC',v6.poc],['שיא 52 שבועות',c.stats.hi52]].filter(x=>x[1]!=null);
+  const all=sup.concat(res),
+    below=all.filter(x=>x[1]<P-0.5*A).sort((x,y)=>y[1]-x[1]),
+    above=all.filter(x=>x[1]>P+0.5*A).sort((x,y)=>x[1]-y[1]);
+  const D=x=>N('$'+f(x,2)),pct=x=>N(sg(x)+f(x,1)+'%');
+  const head0=`<h2>תוכנית עסקה לפי הספר</h2><p class="sub">כניסה, סטופ ויעד לפי תמיכות, התנגדויות ותנודתיות (ATR ${N('$'+f(A,2))} ליום). לפי הספר, לא הוכח סטטיסטית. נייר בלבד, לא ייעוץ השקעות.</p>`;
+  if(dir==0){
+    const up=above[0],dn=below[0];
+    return head0+`<div class="msg" style="text-align:right">הציון ניטרלי, אז אין כניסה עכשיו. לחכות לאחד מהשניים:</div><div class="kgrid" style="margin-top:10px">
+     <div class="kt"><span>טריגר לקנייה: פריצה מעל</span><b class="up">${up?D(up[1]):'--'}</b><i>${up?up[0]:''}</i></div>
+     <div class="kt"><span>סימן אזהרה: שבירה מתחת</span><b class="dn">${dn?D(dn[1]):'--'}</b><i>${dn?dn[0]:''}</i></div>
+     <div class="kt"><span>מחיר עכשיו</span><b>${D(P)}</b><i>ציון ${N(sg(sc)+f(sc*100,0))}</i></div>
+     <div class="kt"><span>תנודה יומית רגילה</span><b>${N('±$'+f(A,2))}</b><i>${N(f(c.stats.atr,1)+'%')}</i></div></div>`;
+  }
+  const lvl=dir>0?below[0]:above[0];
+  let stop=lvl?lvl[1]-dir*0.5*A:P-dir*2*A,why=lvl?`${dir>0?'מתחת ל':'מעל '}${lvl[0]} (${D(lvl[1])}) עם מרווח`:'2 ATR מהמחיר (אין רמה קרובה)';
+  let rk=Math.abs(P-stop);
+  if(rk<A){stop=P-dir*A;rk=A;why='מינימום 1 ATR, כדי שתנודה רגילה לא תפיל';}
+  if(rk>4*A){stop=P-dir*2.5*A;rk=2.5*A;why='הרמה רחוקה מדי, הוגבל ל-2.5 ATR';}
+  const side=dir>0?above:below,tl=side[0],t1=tl?tl[1]:P+dir*2*rk,t2l=side.find(x=>dir*(x[1]-t1)>0.5*A);
+  const t2=t2l?t2l[1]:P+dir*Math.max(3*rk,Math.abs(t1-P)*1.5),rr=Math.abs(t1-P)/rk;
+  const sh=Math.max(0,Math.min(Math.floor(acct*risk/100/rk),Math.floor(acct/P))),pos=sh*P,loss=sh*rk;
+  const E=(t1+2*stop)/3;
+  const rrTone=rr>=2?['up','יחס טוב: היעד רחוק לפחות פי 2 מהסיכון']:(rr>=1.2?['','יחס גבולי']:['dn','לא כדאי עכשיו: היעד קרוב מדי לעומת הסיכון']);
+  const head=dir>0?`<div class="msg" style="text-align:right;margin-bottom:10px;color:var(--g)">▲ כיוון: קנייה (ציון ${N(sg(sc)+f(sc*100,0))})</div>`:`<div class="msg" style="text-align:right;margin-bottom:10px;color:var(--r)">▼ כיוון: מכירה (ציון ${N(f(sc*100,0))}). אם אתה מחזיק: שקול יציאה. מכירה בחסר (short) רק אם אתה יודע מה אתה עושה.</div>`;
+  return head0+head+`<div class="kgrid">
+   <div class="kt"><span>כניסה</span><b>${D(P)}</b><i>מחיר עכשיו</i></div>
+   <div class="kt"><span>סטופ (יציאה בהפסד)</span><b class="dn">${D(stop)}</b><i>${pct((stop/P-1)*100)} · ${why}</i></div>
+   <div class="kt"><span>יעד 1</span><b class="up">${D(t1)}</b><i>${pct((t1/P-1)*100)} · ${tl?'הרמה הראשונה בדרך: '+tl[0]:'אין רמה בדרך: פי 2 מהסיכון'}</i></div>
+   <div class="kt"><span>יעד 2</span><b class="up">${D(t2)}</b><i>${pct((t2/P-1)*100)} · ${t2l?t2l[0]:'אין רמה בדרך, לפי יחס'}</i></div>
+   <div class="kt"><span>סיכון : סיכוי</span><b class="${rrTone[0]}"><bdi dir="ltr">1 : ${f(rr,1)}</bdi></b><i>${rrTone[1]}</i></div>
+   <div class="kt"><span>כמה מניות</span><b>${N(sh.toLocaleString())}</b><i>${N('$'+Math.round(pos).toLocaleString())} = ${N(f(pos/acct*100,0)+'%')} מהתיק</i></div>
+   <div class="kt"><span>הפסד מקסימלי בסטופ</span><b class="dn">${N('$'+Math.round(loss).toLocaleString())}</b><i>${N(f(risk,2)+'%')} מהתיק</i></div>
+   <div class="kt"><span>הגדרות</span><i style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">תיק $<input id="pacct" type="number" inputmode="decimal" value="${acct}" style="width:90px;font-size:16px;padding:4px 6px;text-transform:none" onchange="setPlan()"> סיכון %<input id="prisk" type="number" inputmode="decimal" step="0.25" value="${risk}" style="width:64px;font-size:16px;padding:4px 6px" onchange="setPlan()"></i></div></div>
+   ${rr<1.2&&dir*(E-stop)>0&&dir*(P-E)>0?`<div class="msg" style="text-align:right;margin-top:10px">כניסה טובה יותר לפי הספר: ${dir>0?'לחכות לירידה ל':'לחכות לעלייה ל'}<b>${D(E)}</b> (${pct((E/P-1)*100)}). שם, עם אותו סטופ ויעד, היחס הוא 1:2.</div>`:''}
+   ${c.lean.earn_soon?'<div class="earnw" style="margin-top:10px">⚠ דוח רבעוני צפוי בשבוע הקרוב: המחיר יכול לקפוץ מעבר לסטופ. לשקול להקטין כמות או לחכות לאחרי הדוח.</div>':''}
+   <div class="caution" style="margin-top:10px">איך זה מחושב: הסטופ מעבר לתמיכה הקרובה (או ההתנגדות, במכירה) עם מרווח של חצי ATR, ובין 1 ל-4 ATR מהמחיר. יעד 1 הוא המכשול הראשון בכיוון העסקה (שם המחיר עלול להיעצר), ויעד 2 הרמה שאחריו. אם המכשול קרוב מהסטופ, העסקה לא כדאית לפי הספר. כמות המניות נקבעת כך שאם הסטופ נפגע תפסיד בדיוק את אחוז הסיכון שבחרת. מקובל 0.5%-2%.</div>`;
+}
+function setPlan(){try{const a=+$('pacct').value,r=+$('prisk').value;if(a>0)localStorage.pacct=a;if(r>0&&r<=10)localStorage.prisk=r}catch(e){}if(PC)$('plan').innerHTML=planHTML(PC)}
+
+function spHTML(sp){
+  if(!sp||sp.error||!sp.h)return '';
+  const H=[['1','מחר'],['5','5 ימי מסחר'],['10','10 ימי מסחר']],pc=x=>N(f(x*100,0)+'%'),sp1=sp.h['5']||{};
+  const rows=H.map(([h,l])=>{const x=sp.h[h];if(!x||x.error)return '';
+    const q=x.range;return `<tr><td>${l}</td><td><b>${pc(x.p_final)}</b></td><td>${pc(x.ci[0])} עד ${pc(x.ci[1])}</td><td>${q?N(sg(q['0.1']*100)+f(q['0.1']*100,1)+'%')+' עד '+N(sg(q['0.9']*100)+f(q['0.9']*100,1)+'%'):'--'}</td><td>${x.sample_grade}</td></tr>`}).join('');
+  const t=(sp.h['1']||sp1).touch_hist,s=(sp.h['1']||sp1).touch_sim,tp=(sp.h['1']||sp1).touch_params;
+  const st=sp1.state;
+  return `<section class="card sec"><h2>סיכוי לעלייה לפי ההיסטוריה של המניה</h2>
+   <p class="sub">מחושב משיעור העלייה בפועל של ${S.sym} בעבר (אותו אופק), עם טווח ביטחון. נבדק בהליך walk-forward על 150 מניות: מדדי מצב נוספים לא שיפרו את זה, לכן זו התשובה הכנה.</p>
+   <div style="overflow-x:auto"><table><thead><tr><th>אופק</th><th>סיכוי לעלייה</th><th>טווח ביטחון 95%</th><th>טווח תשואה סביר (10%–90%)</th><th>איכות המדגם</th></tr></thead><tbody>${rows}</tbody></table></div>
+   ${t&&tp?`<div class="kgrid" style="margin-top:12px">
+     <div class="kt"><span>יעד ${N('+'+f(tp.up*100,1)+'%')} לפני סטופ ${N('-'+f(tp.dn*100,1)+'%')} (תוך ${N(tp.N)} ימים)</span><b class="up">${pc(t.p_up_first)}</b><i>לפי ההיסטוריה של המניה</i></div>
+     <div class="kt"><span>הסטופ נפגע קודם</span><b class="dn">${pc(t.p_dn_first)}</b><i>אותו יום = נחשב סטופ</i></div>
+     <div class="kt"><span>אף אחד מהשניים</span><b>${pc(t.p_neither)}</b><i>${N(f(t.n_eff,0))} חלונות בלתי-תלויים</i></div>
+     <div class="kt"><span>בדיקה בסימולציה</span><b>${s?pc(s.p_up_first):'--'}</b><i>יעד קודם · בלי סחף עבר</i></div></div>`:''}
+   <div class="caution" style="margin-top:10px">${st?`מצב נוכחי: ${st.name}. זה תיאור בלבד, לא הוכח שהוא משנה את ההסתברות. `:''}טווח הביטחון הרחב הוא חלק מהתשובה: ההיסטוריה של מניה אחת קצרה, והסיכוי האמיתי קרוב ל-50% עד 54%. שימושי בעיקר כדי לדעת מה התנודה הסבירה ומה הסיכוי להגיע ליעד לפני הסטופ. לא ייעוץ השקעות.</div></section>`;
+}
 function renderSum(a,b,c){
   const base=a.stats.base_rate,up=a.now?a.now.up:null,tilt=up==null?0:up-base;
   const f12=b?b.hist.find(h=>h.h=='12 חודשים'):null,mb=b&&b.market_base!=null?b.market_base:null,mk=c.market||a.market,st=c.stats,pats=c.patterns||[];
@@ -1502,6 +1571,8 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
    <div class="card tile" style="grid-area:q"><div class="eyebrow">סיכוי לעלייה בעוד 12 חודשים</div><div class="big2">${f12?N(f12.up+'%'):'--'}</div><div class="mut">תדירות בעבר של המניה${mb!=null?` · השוק ${N(mb+'%')}`:''}</div></div>
    <div class="card tile" style="grid-area:m"><div class="eyebrow">מצב השוק (SPY)</div><div class="big2" style="font-size:22px">${mk?mk.state:'--'}</div><div class="mut">${mk?`${N(sg(mk.day)+f(mk.day,2)+'%')} היום · ${N(sg(mk.d200)+f(mk.d200,1)+'%')} מול ממוצע 200`:''}</div>${c.regime&&c.regime.history&&c.regime.history.up_rate?`<div class="mut" style="margin-top:6px;font-size:12px">${c.regime.label}: בעבר (2022–2024) ${N(c.regime.history.up_rate['5'].rate+'%')} מהמניות עלו ב-5 ימים (${N(c.regime.history.n_days)} ימים בלבד)</div>`:''}</div>
   </section>
+  ${spHTML(c.sp)}
+  <section class="card sec" id="plan">${planHTML(c)}</section>
   <section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>${S.sym}: מחיר ומחוונים</h2><p class="sub" style="margin:0">נרות יומיים, ממוצעים נעים, נפח יחסי, RSI ו-MACD. עמוד עם העכבר על יום לפרטים.</p></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg">${ranges.map(([d,l])=>`<button class="${S.sdays==d?'on':''}" onclick="setRange(${d})">${l}</button>`).join('')}</div>
    <div class="seg"><button class="${SC.ma?'on':''}" onclick="toggleSC('ma')">ממוצעים</button><button class="${SC.bb?'on':''}" onclick="toggleSC('bb')">בולינגר</button><button class="${SC.spy?'on':''}" onclick="toggleSC('spy')">מול SPY</button></div></div></div>
