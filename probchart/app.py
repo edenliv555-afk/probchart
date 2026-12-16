@@ -1400,6 +1400,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
  #d1{-webkit-touch-callout:none}
 }
+.pst{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);margin-inline-start:4px;white-space:nowrap}.pst.ok{color:var(--g);border-color:rgba(52,211,122,.35)}.bprob{margin:-4px 0 10px;font-size:14px;line-height:1.6}
 </style></head><body>
 <div class="top">
  <div class="brand">📡 מכ״ם הסתברות <span class="live"><i></i>חי</span><small>נייר בלבד · לא ייעוץ השקעות</small></div>
@@ -1597,6 +1598,7 @@ function renderSum(a,b,c){
   const f12=b?b.hist.find(h=>h.h=='12 חודשים'):null,mb=b&&b.market_base!=null?b.market_base:null,mk=c.market||a.market,st=c.stats,pats=c.patterns||[];
   const cl=(x,m)=>Math.max(-1,Math.min(1,x/m)),sig=c.lean.sig,mt=c.mtf,nw=c.news,earnSoon=c.lean.earn_soon;
   let score=c.lean.score;
+  const bp=(c.sp&&!c.sp.error&&c.sp.h&&c.sp.h['5']&&!c.sp.h['5'].error&&c.sp.h['5'].ci)?c.sp.h['5']:null;
   const line=score>=0.45?'נטייה חזקה לקנייה':(score>=0.2?'נטייה לקנייה':(score<=-0.45?'נטייה חזקה למכירה':(score<=-0.2?'נטייה למכירה':'ניטרלי: להחזיק / לחכות')));
   const lv=score>=0.2?'up':(score<=-0.2?'down':'none');
   const ranked=[...sig].sort((x,y)=>y.w*y.s-x.w*x.s),best=ranked[0],worst=ranked[ranked.length-1];
@@ -1617,9 +1619,10 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
     <div class="t"><span class="badge">${lv=='up'?'▲':(lv=='down'?'▼':'⚖')}</span>${line}</div>
     ${mt?`<div class="mtf"><span class="${mt.weekly>=0.6?'up':(mt.weekly<=-0.6?'dn':'mut')}">שבועי ${mt.weekly>=0.6?'▲':(mt.weekly<=-0.6?'▼':'◆')}</span><span class="${mt.daily>=0.6?'up':(mt.daily<=-0.6?'dn':'mut')}">יומי ${mt.daily>=0.6?'▲':(mt.daily<=-0.6?'▼':'◆')}</span><em>${mt.align}</em></div>`:''}
     ${earnSoon?`<div class="earnw">⚠ דוח רבעוני משוער בעוד ${N(nw.days_to)} ימי מסחר (${N(nw.next_earn)}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
-    <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון משוקלל ${N(sg(score)+f(score*100,0))} מתוך ±100 · לא ייעוץ השקעות</div>
+    <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון משוקלל ${N(sg(score)+f(score*100,0))} מתוך ±100 <span class="pst">לפי הספר · לא הוכח סטטיסטית</span> · לא ייעוץ השקעות</div>
+    ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של ${S.sym}: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(טווח ביטחון ${N(f(bp.ci[0]*100,0)+'%')}–${N(f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
     ${best&&best.s>=0.25?`<div class="up" style="margin-bottom:4px">▲ הנקודה החזקה ביותר: <b>${best.n}</b> (${N(best.v)})</div>`:''}${worst&&worst.s<=-0.25?`<div class="dn">▼ הנקודה החלשה ביותר: <b>${worst.n}</b> (${N(worst.v)})</div>`:''}</div>
-   <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div><div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div></div>
+   <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div>${bp?`<div class="big2">${N(f(bp.p_final*100,0)+'%')}</div><div class="mut">לפי ההיסטוריה של המניה · טווח ${N(f(bp.ci[0]*100,0))}–${N(f(bp.ci[1]*100,0)+'%')}</div><div class="mut" style="font-size:12px;margin-top:4px">מודל ניסיוני: ${up==null?'--':N(f(up)+'%')} (לא עבר בדיקה)</div>`:`<div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div>`}</div>
    <div class="card tile" style="grid-area:q"><div class="eyebrow">סיכוי לעלייה בעוד 12 חודשים</div><div class="big2">${f12?N(f12.up+'%'):'--'}</div><div class="mut">תדירות בעבר של המניה${mb!=null?` · השוק ${N(mb+'%')}`:''}</div></div>
    <div class="card tile" style="grid-area:m"><div class="eyebrow">מצב השוק (SPY)</div><div class="big2" style="font-size:22px">${mk?mk.state:'--'}</div><div class="mut">${mk?`${N(sg(mk.day)+f(mk.day,2)+'%')} היום · ${N(sg(mk.d200)+f(mk.d200,1)+'%')} מול ממוצע 200`:''}</div>${c.regime&&c.regime.history&&c.regime.history.up_rate?`<div class="mut" style="margin-top:6px;font-size:12px">${c.regime.label}: בעבר (2022–2024) ${N(c.regime.history.up_rate['5'].rate+'%')} מהמניות עלו ב-5 ימים (${N(c.regime.history.n_days)} ימים בלבד)</div>`:''}</div>
   </section>
