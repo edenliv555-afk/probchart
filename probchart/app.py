@@ -1387,6 +1387,19 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 .sbar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mu)}
 @media(max-width:1000px){.vpgrid{grid-template-columns:1fr}.dtop{grid-template-columns:1fr 1fr;grid-template-areas:"v v" "p q" "m m"}.kgrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:1000px){.hero,.hero2,.two,.rel,.fund{grid-template-columns:1fr}}
+
+@media(max-width:700px){
+ .top{position:static;padding:8px 12px}
+ .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}
+ .tabs button{flex:none;white-space:nowrap;padding:10px 14px}
+ .shd{cursor:pointer;-webkit-tap-highlight-color:transparent}
+ .shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
+ .col{padding-bottom:12px}.col>*:not(.shd){display:none!important}.col .shd h2::after{content:' ◂ הקש לפתיחה';font-weight:400}
+ .two{grid-template-columns:minmax(0,1fr)!important}
+ #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(9,13,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
+ #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ #d1{-webkit-touch-callout:none}
+}
 </style></head><body>
 <div class="top">
  <div class="brand">📡 מכ״ם הסתברות <span class="live"><i></i>חי</span><small>נייר בלבד · לא ייעוץ השקעות</small></div>
@@ -1415,7 +1428,7 @@ const N=s=>String(s).replace(/([+\-−]?\$?\d[\d,]*\.?\d*%?)/g,'<bdi dir="ltr">$
 function seg(arr,key){return `<div class="seg">`+arr.map(([v,l])=>`<button class="${S[key]==v?'on':''}" onclick="S.${key}=${v};localStorage.${key}=${v};load()">${l}</button>`).join('')+`</div>`}
 $('chips').innerHTML=['AAPL','NVDA','TSLA','MSFT','AMZN','META','SPY','QQQ'].map(s=>`<button onclick="S.sym='${s}';load()">${s}</button>`).join('');
 function go(e){e.preventDefault();S.sym=$('sym').value.trim().toUpperCase();load()}
-function setTab(t){S.tab=t;localStorage.tab=t;load()}
+function setTab(t){S.tab=t;if($('mbar'))$('mbar').classList.remove('on');localStorage.tab=t;load()}
 function chrome(){
   $('sym').value=S.sym;localStorage.sym=S.sym;$('tk').innerHTML=S.sym;
   $('tabs').innerHTML=[['sum','תמונה כוללת'],['short','טווח קצר · ימים'],['scan','סורק יומי'],['long','טווח ארוך · חודשים'],['live','מעקב חי על הציון'],['about','על המערכת ובדיקות']].map(([k,l])=>`<button class="${S.tab==k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('');
@@ -1445,7 +1458,7 @@ async function loadSum(){
   if(a.error){fail(a.error);return}
   if(c.error){fail(c.error);return}
   c.news=r.nw&&!r.nw.error?r.nw:null;c.lean=r.lean;c.sp=r.sp;
-  renderSum(a,b&&!b.error?b:null,c);$('st').textContent='עודכן '+a.asof+' · מתרענן כל דקה';timer=setTimeout(load,60000);
+  renderSum(a,b&&!b.error?b:null,c);try{mobileEnhance(c)}catch(e){}$('st').textContent='עודכן '+a.asof+' · מתרענן כל דקה';timer=setTimeout(load,60000);
 }
 async function loadLean(){
   const r=await api('/api/leanlog');if(r.error){fail(r.error);return}
@@ -1473,6 +1486,28 @@ async function loadLean(){
          <td>${y.hit==null?'--':N(y.hit+'%')}<div class="mut">${N(y.obs)} מקרים</div></td><td>${N(y.days)}</td></tr>`).join('')}</table>
        <div class="caution" style="margin-top:10px"><b>מתאם</b>: האם מניות שקיבלו ברכיב הזה ציון גבוה יותר הצליחו יותר מ-SPY באותו יום. 0 = אין קשר, מעל +0.03 לאורך זמן = הרכיב עובד, מתחת ל-0.03- = הרכיב הפוך. <b>פגיעה בכיוון</b>: כשהרכיב היה ברור (חזק), באיזה אחוז מהמקרים הכיוון התאים. 50% = מטבע. ✓ = עקבי מספיק כדי לא להיות מקרי (אחרי 5 ימים לפחות). פחות מ-20 ימים = רעש.</div></section>`}}
   $('app').innerHTML=html;$('st').textContent='מתעדכן אוטומטית אחרי כל סגירה';
+}
+const COLDEF=['המספרים המרכזיים','איך הציון הכולל מורכב','מה אומר הגרף','חדשות ודוחות','למה המספרים','פרופיל נפח','תבניות בגרף','מה אומרים הדוחות'];
+function mobileEnhance(c){
+  if(!matchMedia('(max-width:700px)').matches)return;
+  let st={};try{st=JSON.parse(localStorage.colst||'{}')}catch(e){}
+  for(const sec of document.querySelectorAll('#app > section.sec, #app > section.two > .card')){
+    const h=sec.querySelector('h2');if(!h)continue;
+    let hd=h;while(hd.parentElement&&hd.parentElement!==sec)hd=hd.parentElement;
+    hd.classList.add('shd');
+    const key=h.textContent.replace(S.sym,'').replace(/^[:\s]+/,'').slice(0,22);
+    const col=key in st?st[key]:COLDEF.some(k=>key.startsWith(k));
+    sec.classList.toggle('col',col);
+    h.onclick=e=>{e.stopPropagation();const now=!sec.classList.contains('col');sec.classList.toggle('col',now);st[key]=now;try{localStorage.colst=JSON.stringify(st)}catch(_){}
+      if(!now)window.dispatchEvent(new Event('resize'))};
+  }
+  let bar=$('mbar');if(!bar){bar=document.createElement('div');bar.id='mbar';document.body.appendChild(bar)}
+  const L=c&&c.lean;if(!L){bar.classList.remove('on');return}
+  const cls=L.score>=0.2?'up':(L.score<=-0.2?'dn':'');
+  bar.innerHTML=`<b>${S.sym}</b><span>${N('$'+f(c.price,2))} <span class="${c.chg>=0?'up':'dn'}">${N(sg(c.chg)+f(c.chg,2)+'%')}</span></span><span class="${cls}"><b>${N(sg(L.score)+f(L.score*100,0))}</b> ${(L.line||'').replace('נטייה חזקה ל','חזק: ').replace('נטייה ל','').replace(': להחזיק / לחכות','')}</span>`;
+  const top=document.querySelector('#app > section');
+  if(window._mbo)window._mbo.disconnect();
+  if(top){window._mbo=new IntersectionObserver(en=>bar.classList.toggle('on',!en[0].isIntersecting&&S.tab=='sum'));window._mbo.observe(top)}
 }
 function setRange(d){S.sdays=d;localStorage.sdays=d;load()}
 function toggleSC(k){SC[k]=!SC[k];load()}
@@ -1580,7 +1615,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
    <div style="height:90px;position:relative"><canvas id="d2"></canvas></div>
    <div style="height:110px;position:relative"><canvas id="d3"></canvas></div>
    <div style="height:110px;position:relative"><canvas id="d4"></canvas></div>
-   <div class="legend2"><span><i style="background:#34d37a"></i>נר עולה</span><span><i style="background:#ff6b6b"></i>נר יורד</span><span><i style="background:#f5b942"></i>ממוצע 50</span><span><i style="background:#5aa2ff"></i>ממוצע 200</span><span><i style="background:#c084fc"></i>ממוצע 20</span>${pats.length?'<span>▲▼ תבנית שזוהתה</span>':''}<span style="color:var(--tx)">טיפ: גרור עם העכבר על גרף הנרות כדי לסמן טווח ולראות את פרופיל הנפח שלו</span></div></section>
+   <div class="legend2"><span><i style="background:#34d37a"></i>נר עולה</span><span><i style="background:#ff6b6b"></i>נר יורד</span><span><i style="background:#f5b942"></i>ממוצע 50</span><span><i style="background:#5aa2ff"></i>ממוצע 200</span><span><i style="background:#c084fc"></i>ממוצע 20</span>${pats.length?'<span>▲▼ תבנית שזוהתה</span>':''}<span style="color:var(--tx)">טיפ: גרור עם העכבר על גרף הנרות (בטלפון: לחיצה ארוכה ואז גרירה) כדי לסמן טווח ולראות את פרופיל הנפח שלו</span></div></section>
   <section class="card sec" id="vpsec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>פרופיל נפח ודלתא לטווח שסימנת</h2><p class="sub" style="margin:0">כמה מסחר נעשה בכל רמת מחיר, איפה נמצא אזור הערך, ומי שולט (קירוב). סמן טווח בגרף למעלה או בחר מהיר:</p></div>
    <div class="seg"><button onclick="presetSel(20)">20 ימים</button><button onclick="presetSel(60)">60 ימים</button><button onclick="presetSel(120)">120 ימים</button><button onclick="presetSel(0)">כל הטווח</button></div></div>
    <div id="vpbody" style="margin-top:12px"><div class="msg">טוען...</div></div></section>
@@ -1651,6 +1686,13 @@ function attachSel(c){
   const idx=e=>{const r=cv.getBoundingClientRect(),v=DC[0].scales.x.getValueForPixel(e.clientX-r.left);return Math.max(0,Math.min(n-1,Math.round(v)))};
   cv.addEventListener('mousedown',e=>{if(e.button!=0)return;DRAG=true;const i=idx(e);SEL={a:i,b:i}});
   cv.addEventListener('mousemove',e=>{if(DRAG){SEL.b=idx(e);DC[0].draw()}});
+  let lp=null,sx=0,sy=0,tsel=false;
+  cv.addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];sx=t.clientX;sy=t.clientY;clearTimeout(lp);
+    lp=setTimeout(()=>{tsel=true;const i=idx(t);SEL={a:i,b:i};DC[0].draw();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},380)},{passive:true});
+  cv.addEventListener('touchmove',e=>{const t=e.touches[0];if(tsel){e.preventDefault();SEL.b=idx(t);DC[0].draw()}else if(Math.abs(t.clientX-sx)>8||Math.abs(t.clientY-sy)>8)clearTimeout(lp)},{passive:false});
+  cv.addEventListener('touchend',()=>{clearTimeout(lp);if(!tsel)return;tsel=false;
+    if(Math.abs(SEL.a-SEL.b)>=2){const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);S.sel={s:CUR.dates[a],e:CUR.dates[b]};loadProfile(S.sel.s,S.sel.e)}else initSel(CUR)});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
 }
 function initSel(c){
   const n=c.dates.length;let a=Math.max(0,n-60),b=n-1;
