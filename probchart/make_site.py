@@ -79,6 +79,7 @@ async function api(path){try{
     return sliceSum(d,+q.get('days')||365)}
   if(p.endsWith('/api/long')){try{const d=await sumOf(sym);return d.b||{error:'אין נתוני טווח ארוך'}}catch(e){return {error:`${sym} לא זמין באפליקציה.`}}}
   if(p.endsWith('/api/leanlog'))return await getJ('data/leanlog.json');
+  if(p.endsWith('/api/calib')){try{return await getJ('data/calib.json')}catch(e){return {error:'אין נתוני כיול עדיין'}}}
   if(p.endsWith('/api/vprofile'))return vprofJS(await sumOf(sym),q.get('start'),q.get('end'));
   return {error:'לא זמין באפליקציה'}
 }catch(e){return {error:'אין חיבור לאינטרנט'}}}

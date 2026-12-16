@@ -1460,8 +1460,25 @@ async function loadSum(){
   c.news=r.nw&&!r.nw.error?r.nw:null;c.lean=r.lean;c.sp=r.sp;
   renderSum(a,b&&!b.error?b:null,c);try{mobileEnhance(c)}catch(e){}$('st').textContent='עודכן '+a.asof+' · מתרענן כל דקה';timer=setTimeout(load,60000);
 }
+function calibHTML(cb){
+  if(!cb||cb.error||!cb.kinds)return '';
+  const up=cb.kinds.up||{},tc=cb.kinds.touch||{},pc=x=>x==null?'--':N(f(x*100,1)+'%'),sk=x=>x==null?'--':N(sg(x)+f(x*100,2)+'%');
+  const HL={'1':'יום אחד','5':'5 ימים','10':'10 ימים'};
+  const verdict=x=>!x.enough?`<span class="mut">מוקדם מדי (פחות מ-${N(cb.min_days)} ימי מסחר)</span>`:
+    ((x.skill_vs_uni>0&&x.spread_t!=null&&x.spread_t>=2)?'<b class="up">יש הבדל אמיתי בין מניות</b>':'<span class="mut">אין עדות להבדל בין מניות</span>');
+  const row=(lbl,x)=>`<tr><td><b>${lbl}</b></td><td>${N(x.n.toLocaleString())}<div class="mut">${N(x.days)} ימים</div></td><td>${pc(x.said)}</td><td>${pc(x.was)}</td>
+    <td>${x.skill_vs_coin==null?'--':sk(x.skill_vs_coin)}</td><td>${sk(x.skill_vs_uni)}</td><td>${x.spread==null?'--':N(sg(x.spread)+f(x.spread*100,1)+' נק׳')}${x.spread_t!=null?`<div class="mut">t ${N(f(x.spread_t,1))}</div>`:''}</td><td>${verdict(x)}</td></tr>`;
+  const rows=Object.keys(up).sort((a,b)=>a-b).map(h=>row('עלייה: '+HL[h],up[h])).concat(Object.keys(tc).map(h=>row(`יעד לפני סטופ (עד ${h} ימים)`,tc[h]))).join('');
+  return `<section class="card sec"><h2>לוח כיול: האם ההסתברויות באתר מתממשות?</h2>
+   <p class="sub">כל יום אחרי הסגירה נשמרות ההסתברויות שמוצגות באתר, ואחרי שהאופק עובר נבדק מה קרה בפועל. אי אפשר לשנות תחזית אחרי הפעם הראשונה (הקובץ רק גדל).</p>
+   <div class="kgrid">${[['ימי מעקב',N(cb.days||0)],['תחזיות שנשמרו',N((cb.n_pred||0).toLocaleString())],['התחלה',cb.first?N(cb.first):'--'],['אחרון',cb.last?N(cb.last):'--']].map(([k,v])=>`<div class="kt"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+   ${rows?`<div style="overflow-x:auto;margin-top:10px"><table><tr><th>תחזית</th><th>תוצאות</th><th>אמרנו (ממוצע)</th><th>קרה בפועל</th><th>שיפור מול 50%</th><th>שיפור מול "אין מידע על מניה"</th><th>הפרש שליש עליון–תחתון</th><th>מסקנה</th></tr>${rows}</table></div>
+   <div class="caution" style="margin-top:10px"><b>איך לקרוא:</b> "אמרנו" מול "קרה בפועל" צריכים להיות קרובים. "שיפור" חיובי = ההסתברות של האתר הייתה מדויקת יותר מהשוואה (50%, או הממוצע של כל המניות באותו יום). "הפרש שליש" = כמה יותר עלו המניות שקיבלו את ההסתברות הגבוהה ביותר לעומת הנמוכה ביותר באותו יום. עד שיש לפחות ${N(cb.min_days)} ימים אין מסקנה. לא ייעוץ השקעות.</div>`
+   :`<div class="msg" style="margin-top:10px">עדיין אין תוצאות. הראשונה תופיע יום מסחר אחרי הרישום הראשון, ותוצאות 5 ו-10 ימים אחרי שבוע ושבועיים.</div>`}</section>`;
+}
 async function loadLean(){
   const r=await api('/api/leanlog');if(r.error){fail(r.error);return}
+  const cb=await api('/api/calib');
   const H={'1':'יום אחד','5':'5 ימים (שבוע)','10':'10 ימים (שבועיים)'};
   const col=k=>k.includes('קנייה')?'up':(k.includes('מכירה')?'dn':'');
   const tc=r.today_counts||{};
@@ -1485,7 +1502,7 @@ async function loadLean(){
          <td class="${ok(y.ic)}" style="white-space:nowrap">${y.ic==null?'--':N(sg(y.ic)+f(y.ic,3))} ${bar(y.ic)}${y.ic_t!=null&&Math.abs(y.ic_t)>=2?' <b title="מובהק">✓</b>':''}</td>
          <td>${y.hit==null?'--':N(y.hit+'%')}<div class="mut">${N(y.obs)} מקרים</div></td><td>${N(y.days)}</td></tr>`).join('')}</table>
        <div class="caution" style="margin-top:10px"><b>מתאם</b>: האם מניות שקיבלו ברכיב הזה ציון גבוה יותר הצליחו יותר מ-SPY באותו יום. 0 = אין קשר, מעל +0.03 לאורך זמן = הרכיב עובד, מתחת ל-0.03- = הרכיב הפוך. <b>פגיעה בכיוון</b>: כשהרכיב היה ברור (חזק), באיזה אחוז מהמקרים הכיוון התאים. 50% = מטבע. ✓ = עקבי מספיק כדי לא להיות מקרי (אחרי 5 ימים לפחות). פחות מ-20 ימים = רעש.</div></section>`}}
-  $('app').innerHTML=html;$('st').textContent='מתעדכן אוטומטית אחרי כל סגירה';
+  $('app').innerHTML=calibHTML(cb)+html;$('st').textContent='מתעדכן אוטומטית אחרי כל סגירה';
 }
 const COLDEF=['המספרים המרכזיים','איך הציון הכולל מורכב','מה אומר הגרף','חדשות ודוחות','למה המספרים','פרופיל נפח','תבניות בגרף','מה אומרים הדוחות'];
 function mobileEnhance(c){

@@ -12,6 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import app as A  # noqa: E402
+import calib_live as CL  # noqa: E402
 
 EXTRA = ["SPY", "QQQ", "IWM", "DIA"]
 WATCH = HERE / "watchlist.txt"  # one symbol per line: extra stocks to compute for the app (edit on github.com)
@@ -53,7 +54,7 @@ def main():
     syms = list(dict.fromkeys(list(A._state.get("universe_syms", [])) + EXTRA))
     (OUT / "s").mkdir(parents=True, exist_ok=True)
     spy_last = A.get_hist("SPY").index[-1].strftime("%Y-%m-%d")
-    rows, recs = [], []
+    rows, recs, crecs = [], [], []
     now = datetime.now(A.NY)
     def one(s):
         try:
@@ -77,6 +78,8 @@ def main():
             recs.append({"date": spy_last, "logged_at": now.strftime("%Y-%m-%d %H:%M"), "sym": s, "price": c["price"],
                          "score": L["score"], "line": L["line"], "earn_soon": int(L["earn_soon"]),
                          "sig": json.dumps({x["n"]: x["s"] for x in L["sig"]}, ensure_ascii=False)})
+        if s not in EXTRA and c.get("dates", [""])[-1] == spy_last:
+            crecs += CL.make_records(spy_last, s, r.get("sp"))
         if i % 20 == 0:
             print(f"{i}/{len(syms)} {time.time() - t0:.0f}s", flush=True)
     # live record: log once per trading day, only after the close (16:20 ET)
@@ -88,6 +91,16 @@ def main():
         A.pd.DataFrame(recs).to_csv(f, mode="a", header=not f.exists(), index=False)
         print(f"logged {len(recs)} lean scores for {spy_last}")
     A.lean_resolve()
+    # calibration record for stock_prob: forecasts are logged only after the close, outcomes resolved from real later prices
+    pf, of = A.LIVE_DIR / "calib_predictions.csv", A.LIVE_DIR / "calib_outcomes.csv"
+    rd = lambda p_: A.pd.read_csv(p_, dtype={"date": str, "sym": str}) if p_.exists() else None
+    if crecs and after_close:
+        A.LIVE_DIR.mkdir(exist_ok=True)
+        print(f"calib: logged {CL.append_new(pf, crecs)} forecasts for {spy_last}")
+    preds = rd(pf)
+    if preds is not None:
+        print(f"calib: resolved {CL.append_new(of, CL.resolve(preds, rd(of), lambda s_: A.get_hist(s_)))} outcomes")
+    (OUT / "calib.json").write_text(json.dumps(CL.report(preds, rd(of)), ensure_ascii=False, default=A._jdef), encoding="utf-8")
     (OUT / "leanlog.json").write_text(json.dumps(A.lean_report(), ensure_ascii=False, default=A._jdef), encoding="utf-8")
     rows.sort(key=lambda x: -x["score"])
     meta = {"updated": now.strftime("%Y-%m-%d %H:%M ET"), "bar": spy_last, "rows": rows}
