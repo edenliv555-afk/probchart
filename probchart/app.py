@@ -1138,7 +1138,8 @@ def _lean_preds():
     f = LIVE_DIR / "lean_predictions.csv"
     if not f.exists():
         return None
-    return pd.read_csv(f, usecols=["date", "sym", "price", "score", "line", "earn_soon"])
+    d = pd.read_csv(f)
+    return d[[c for c in ["date", "sym", "price", "score", "line", "earn_soon", "sig"] if c in d.columns]]
 
 
 def lean_resolve():
@@ -1202,8 +1203,50 @@ def lean_report():
         ics = [v for v in ics if not np.isnan(v)]
         out["by_h"][str(int(h))] = {"matured": int(len(g)), "days": int(g["date"].nunique()), "rows": rows,
                                      "all_up": round(float(g["up"].mean()) * 100, 1), "all_ret": round(float(g["ret"].mean()) * 100, 2),
-                                     "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_days": len(ics)}
+                                     "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_days": len(ics),
+                                     "sigs": _sig_report(g)}
     return out
+
+
+def _sig_report(g):
+    """Per-component live check. Stock-specific signals: daily rank correlation (signal vs return over SPY) across stocks.
+    Market-wide signals (same value for every stock that day): did the sign match SPY's direction, day by day."""
+    from scipy.stats import spearmanr
+    if "sig" not in g.columns:
+        return []
+    def _nm(n_):  # same component, per-stock label ("... (XLK)" / "... (SMH)") -> one row
+        for base in ("חוזק מול הסקטור", "הסקטור מול השוק"):
+            if n_.startswith(base):
+                return base
+        return n_
+    S = pd.DataFrame([{_nm(k): v for k, v in json.loads(x).items()} if isinstance(x, str) else {} for x in g["sig"]], index=g.index)
+    rows = []
+    for n_ in S.columns:
+        x = pd.DataFrame({"s": pd.to_numeric(S[n_], errors="coerce"), "ex": g["ex"], "spy": g["spy_ret"], "date": g["date"]}).dropna()
+        if x.empty:
+            continue
+        per_day = x.groupby("date")["s"].nunique()
+        if (per_day <= 1).mean() > 0.8:  # market-wide signal
+            d = x.groupby("date").agg(s=("s", "first"), spy=("spy", "first"))
+            d = d[d["s"].abs() >= 0.2]
+            rows.append({"n": n_, "kind": "market", "days": int(len(d)), "ic": None, "ic_t": None,
+                         "hit": round(float((np.sign(d["s"]) == np.sign(d["spy"])).mean()) * 100, 1) if len(d) else None, "obs": int(len(d))})
+            continue
+        ics = []
+        for _, y in x.groupby("date"):
+            if len(y) >= 20 and y["s"].nunique() > 2:
+                v = spearmanr(y["s"], y["ex"])[0]
+                if not np.isnan(v):
+                    ics.append(v)
+        strong = x[x["s"].abs() >= 0.3]
+        t = None
+        if len(ics) >= 5 and np.std(ics, ddof=1) > 0:
+            t = round(float(np.mean(ics) / (np.std(ics, ddof=1) / np.sqrt(len(ics)))), 2)
+        rows.append({"n": n_, "kind": "stock", "days": len(ics), "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_t": t,
+                     "hit": round(float((np.sign(strong["s"]) == np.sign(strong["ex"])).mean()) * 100, 1) if len(strong) else None,
+                     "obs": int(len(strong))})
+    rows.sort(key=lambda r: -(r["ic"] if r["ic"] is not None else -9))
+    return rows
 
 
 def lean_loop():
@@ -1414,7 +1457,16 @@ async function loadLean(){
     html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.</p>
      <table><tr><th>הציון באותו יום</th><th>כמה פעמים</th><th>% שעלו</th><th>תשואה ממוצעת</th><th>מול SPY</th></tr>
      ${x.rows.map(y=>`<tr><td class="${col(y.line)}"><b>${y.line}</b></td><td>${N(y.n)}</td><td>${N(y.up+'%')}</td><td class="${y.ret>=0?'up':'dn'}">${N(sg(y.ret)+f(y.ret,2)+'%')}</td><td class="${y.ex>=0?'up':'dn'}">${N(sg(y.ex)+f(y.ex,2)+'%')}</td></tr>`).join('')}</table>
-     <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות למעלה בעמודות "% שעלו" ו"מול SPY", ו"נטייה חזקה למכירה" למטה, באופן עקבי לאורך זמן. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים; 0 = אין קשר, מעל 0.03 לאורך זמן = טוב).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`}
+     <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות למעלה בעמודות "% שעלו" ו"מול SPY", ו"נטייה חזקה למכירה" למטה, באופן עקבי לאורך זמן. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים; 0 = אין קשר, מעל 0.03 לאורך זמן = טוב).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`;
+    const sg2=(x.sigs||[]);
+    if(sg2.length){const E=v=>String(v).replace(/[&<>"']/g,''),ok=v=>v==null?'':(v>=0.03?'up':(v<=-0.03?'dn':'')),bar=v=>v==null?'':`<span style="display:inline-block;height:8px;width:${Math.min(60,Math.abs(v)*600)}px;background:${v>=0?'var(--g)':'var(--r)'};border-radius:3px;vertical-align:middle"></span>`;
+      html+=`<section class="card sec"><h2>מי מהרכיבים צופה נכון? (אחרי ${H[h]||h+' ימים'})</h2>
+       <p class="sub">כל אחד מהסימנים שמרכיבים את הציון, נבדק לבד על מה שקרה בפועל, מול SPY. מסודר מהטוב לגרוע.</p>
+       <table><tr><th>רכיב</th><th>מתאם</th><th>פגיעה בכיוון</th><th>ימים</th></tr>
+       ${sg2.map(y=>`<tr><td><b>${E(y.n)}</b>${y.kind=='market'?'<div class="mut">מצב שוק: נבדק מול כיוון SPY</div>':''}</td>
+         <td class="${ok(y.ic)}" style="white-space:nowrap">${y.ic==null?'--':N(sg(y.ic)+f(y.ic,3))} ${bar(y.ic)}${y.ic_t!=null&&Math.abs(y.ic_t)>=2?' <b title="מובהק">✓</b>':''}</td>
+         <td>${y.hit==null?'--':N(y.hit+'%')}<div class="mut">${N(y.obs)} מקרים</div></td><td>${N(y.days)}</td></tr>`).join('')}</table>
+       <div class="caution" style="margin-top:10px"><b>מתאם</b>: האם מניות שקיבלו ברכיב הזה ציון גבוה יותר הצליחו יותר מ-SPY באותו יום. 0 = אין קשר, מעל +0.03 לאורך זמן = הרכיב עובד, מתחת ל-0.03- = הרכיב הפוך. <b>פגיעה בכיוון</b>: כשהרכיב היה ברור (חזק), באיזה אחוז מהמקרים הכיוון התאים. 50% = מטבע. ✓ = עקבי מספיק כדי לא להיות מקרי (אחרי 5 ימים לפחות). פחות מ-20 ימים = רעש.</div></section>`}}
   $('app').innerHTML=html;$('st').textContent='מתעדכן אוטומטית אחרי כל סגירה';
 }
 function setRange(d){S.sdays=d;localStorage.sdays=d;load()}
