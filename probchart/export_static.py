@@ -71,6 +71,7 @@ def main():
         L, c = r["lean"], r["c"]
         rows.append({"sym": s, "price": c["price"], "chg": c["chg"], "score": L["score"], "line": L["line"],
                      "earn": bool(L["earn_soon"]), "sector": (c.get("sect") or {}).get("sector"),
+                     "spark": [round(float(x), 2) for x in (c.get("c") or [])[-40:]],
                      **{k: round(v, 3) for k, v in ((r.get("sp") or {}).get("today") or {}).items() if k in ("z1", "vr", "pos52")}})
         if s not in EXTRA and c.get("dates", [""])[-1] == spy_last:
             recs.append({"date": spy_last, "logged_at": now.strftime("%Y-%m-%d %H:%M"), "sym": s, "price": c["price"],
