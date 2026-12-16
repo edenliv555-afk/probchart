@@ -34,11 +34,18 @@ def unlock_simfin():
             continue
         b = enc.read_bytes()
         key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=b[:16], iterations=210000).derive(os.environ["ALPACA_SECRET_KEY"].encode())
-        out.write_bytes(AESGCM(key).decrypt(b[16:28], b[28:], None))
+        try:
+            out.write_bytes(AESGCM(key).decrypt(b[16:28], b[28:], None))
+        except Exception:
+            raise SystemExit(f"ALPACA_SECRET_KEY in the repo secrets is not the key these files were locked with "
+                             f"(length {len(os.environ['ALPACA_SECRET_KEY'])}, expected 44). Paste it again exactly.")
 
 
 def main():
     t0 = time.time()
+    for k in ("ALPACA_API_KEY_ID", "ALPACA_SECRET_KEY", "APP_PASSWORD"):  # pasted secrets often carry a stray space or newline
+        if os.getenv(k):
+            os.environ[k] = os.environ[k].strip().strip('"').strip("'")
     unlock_simfin()
     print("building models...", flush=True)
     A.build()
