@@ -680,6 +680,43 @@ def _tone(h):
     return sum(w in h for w in POS_W) - sum(w in h for w in NEG_W)
 
 
+_fh = {"t": 0.0, "cal": {}}
+
+
+def earnings_cal(max_age=6 * 3600):
+    """{symbol: sorted event days} from Finnhub's earnings calendar, ~130 days back to ~100 ahead, in 14-day windows
+    (one request returns at most 1500 rows). Empty dict when there is no key or the service fails."""
+    key = (os.getenv("FINNHUB_API_KEY") or "").strip().strip('"').strip("'")
+    if not key:
+        return {}
+    if time.time() - _fh["t"] < max_age and _fh["cal"]:
+        return _fh["cal"]
+    today = datetime.now(NY).date()
+    cal, ok = {}, False
+    start = pd.Timestamp(today) - pd.Timedelta(days=130)
+    while start <= pd.Timestamp(today) + pd.Timedelta(days=100):
+        end = start + pd.Timedelta(days=13)
+        url = (f"https://finnhub.io/api/v1/calendar/earnings?from={start:%Y-%m-%d}&to={end:%Y-%m-%d}&token={key}")
+        try:
+            with urllib.request.urlopen(url, timeout=20) as r:
+                rows = json.loads(r.read()).get("earningsCalendar") or []
+            ok = True
+        except Exception:
+            rows = []
+        for x in rows:
+            try:
+                d = pd.Timestamp(x["date"])
+            except Exception:
+                continue
+            if (x.get("hour") or "").lower() == "amc":  # after the close: the market reacts the next business day
+                d += pd.offsets.BDay(1)
+            cal.setdefault(str(x.get("symbol", "")).upper(), set()).add(d.normalize())
+        start = end + pd.Timedelta(days=1)
+    if ok:
+        _fh.update(t=time.time(), cal={k: sorted(v) for k, v in cal.items()})
+    return _fh["cal"]
+
+
 def news(sym, max_age=900, pages=6):
     """Alpaca news (free, same key): last headlines with a simple keyword tone, plus an ESTIMATED earnings date:
     last report = the day with most earnings-related headlines in ~130 days; next = last + 91 days (approximate)."""
@@ -736,10 +773,23 @@ def news(sym, max_age=900, pages=6):
                 while nxt.weekday() >= 5 or (nxt.month, nxt.day) in ((12, 25), (1, 1), (7, 4)):
                     nxt += pd.Timedelta(days=1)
             break
+    src = "est"
+    ev = earnings_cal().get(sym)
+    if ev:
+        today = pd.Timestamp(now.astimezone(NY).date())
+        past, fut = [d for d in ev if d <= today], [d for d in ev if d > today]
+        if past:
+            last = past[-1]
+        if fut:
+            nxt, src = fut[0], "finnhub"
+        elif past:
+            nxt = last + pd.Timedelta(days=91)
+            while nxt.weekday() >= 5:
+                nxt += pd.Timedelta(days=1)
     days_to = None if nxt is None else int(np.busday_count(now.astimezone(NY).date(), nxt.date()))
     res = {"items": out_items, "n": len(items), "tone7": tone7, "n7": n7,
            "last_earn": last.strftime("%Y-%m-%d") if last is not None else None,
-           "next_earn": nxt.strftime("%Y-%m-%d") if nxt is not None else None, "days_to": days_to, "earn_hist": picks}
+           "next_earn": nxt.strftime("%Y-%m-%d") if nxt is not None else None, "days_to": days_to, "earn_hist": picks, "earn_src": src}
     _news_cache[sym] = (time.time(), res, pages)
     return res
 
@@ -1735,7 +1785,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
    <div class="card verdict lv-${lv}" style="grid-area:v"><div class="eyebrow">לפי הנתונים, ברגע הזה</div>
     <div class="t"><span class="badge">${lv=='up'?'▲':(lv=='down'?'▼':'⚖')}</span>${line}</div>
     ${mt?`<div class="mtf"><span class="${mt.weekly>=0.6?'up':(mt.weekly<=-0.6?'dn':'mut')}">שבועי ${mt.weekly>=0.6?'▲':(mt.weekly<=-0.6?'▼':'◆')}</span><span class="${mt.daily>=0.6?'up':(mt.daily<=-0.6?'dn':'mut')}">יומי ${mt.daily>=0.6?'▲':(mt.daily<=-0.6?'▼':'◆')}</span><em>${mt.align}</em></div>`:''}
-    ${earnSoon?`<div class="earnw">⚠ דוח רבעוני משוער בעוד ${N(nw.days_to)} ימי מסחר (${N(nw.next_earn)}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
+    ${earnSoon?`<div class="earnw">⚠ דוח רבעוני ${nw.earn_src=='finnhub'?'':'משוער '}בעוד ${N(nw.days_to)} ימי מסחר (${N(nw.next_earn)}${nw.earn_src=='finnhub'?', לפי לוח הדוחות של Finnhub':', הערכה'}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
     <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון משוקלל ${N(sg(score)+f(score*100,0))} מתוך ±100 <span class="pst">לפי הספר · לא הוכח סטטיסטית</span> · לא ייעוץ השקעות</div>
     ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של <bdi>${S.sym}</bdi>: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(טווח ביטחון ${N(f(bp.ci[0]*100,0)+'%')}–${N(f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
     ${planLine(c)}

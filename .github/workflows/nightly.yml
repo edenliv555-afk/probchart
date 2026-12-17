@@ -50,6 +50,7 @@ jobs:
           ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}  # optional: real earnings dates; without it the estimate is used
         run: |
           python probchart/export_static.py
           python probchart/make_site.py
