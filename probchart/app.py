@@ -804,7 +804,8 @@ def chart_data(sym, days):
     sma = {n: c.rolling(n).mean() for n in (20, 50, 200)}
     sd20 = c.rolling(20).std(ddof=0)
     d = c.diff()
-    rsi = 100 - 100 / (1 + d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean() / (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean().replace(0, np.nan))
+    _g, _l = d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean(), (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+    rsi = (100 - 100 / (1 + _g / _l.replace(0, np.nan))).where(_l > 0, np.where(_g > 0, 100.0, 50.0))
     macd = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
     msig = macd.ewm(span=9, adjust=False).mean()
     # relative volume: one series with SIP (comparable with Sharadar); per source if we fell back to IEX
@@ -814,6 +815,10 @@ def chart_data(sym, days):
         vs = v[seg]
         if len(vs) > 5:
             rv[seg] = vs / vs.rolling(20, min_periods=5).mean().shift(1)
+    _now = datetime.now(NY)
+    if _in_session(_now) and df.index[-1].date() == _now.date():  # part of the day traded so far -> project to a full day
+        frac = max(0.1, ((_now.hour * 60 + _now.minute) - (9 * 60 + 30)) / 390)
+        rv.iloc[-1] = rv.iloc[-1] / frac
     sel = df.index >= df.index[-1] - pd.Timedelta(days=days)
     ser = lambda x, nd=3: [None if (x_ is None or np.isnan(x_)) else round(float(x_), nd) for x_ in x[sel]]
     spy_al = spy.reindex(df.index).ffill()
@@ -1465,6 +1470,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(9,13,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
  #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
  #d1{-webkit-touch-callout:none}
+ .dtop.hasbp{grid-template-areas:"v v" "q m"!important}.dtop.hasbp>[style*="grid-area:p"]{display:none}
  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}
  .chips button{flex:none;min-height:40px;padding:8px 14px;font-size:14px}
  .seg button{min-height:40px;padding:9px 14px;font-size:14px}
@@ -1725,13 +1731,13 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
   const ranges=[[90,'3 חודשים'],[180,'חצי שנה'],[365,'שנה'],[1095,'3 שנים']];
   $('tk').innerHTML=`${S.sym}<span>${N('$'+f(c.price,2))} · <b class="${c.chg>=0?'up':'dn'}">${N(sg(c.chg)+f(c.chg,2)+'%')}</b></span>`;
   $('app').innerHTML=`
-  <section class="dtop">
+  <section class="dtop${bp?' hasbp':''}">
    <div class="card verdict lv-${lv}" style="grid-area:v"><div class="eyebrow">לפי הנתונים, ברגע הזה</div>
     <div class="t"><span class="badge">${lv=='up'?'▲':(lv=='down'?'▼':'⚖')}</span>${line}</div>
     ${mt?`<div class="mtf"><span class="${mt.weekly>=0.6?'up':(mt.weekly<=-0.6?'dn':'mut')}">שבועי ${mt.weekly>=0.6?'▲':(mt.weekly<=-0.6?'▼':'◆')}</span><span class="${mt.daily>=0.6?'up':(mt.daily<=-0.6?'dn':'mut')}">יומי ${mt.daily>=0.6?'▲':(mt.daily<=-0.6?'▼':'◆')}</span><em>${mt.align}</em></div>`:''}
     ${earnSoon?`<div class="earnw">⚠ דוח רבעוני משוער בעוד ${N(nw.days_to)} ימי מסחר (${N(nw.next_earn)}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
     <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון משוקלל ${N(sg(score)+f(score*100,0))} מתוך ±100 <span class="pst">לפי הספר · לא הוכח סטטיסטית</span> · לא ייעוץ השקעות</div>
-    ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של ${S.sym}: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(טווח ביטחון ${N(f(bp.ci[0]*100,0)+'%')}–${N(f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
+    ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של <bdi>${S.sym}</bdi>: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(טווח ביטחון ${N(f(bp.ci[0]*100,0)+'%')}–${N(f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
     ${planLine(c)}
     ${best&&best.s>=0.25?`<div class="up" style="margin-bottom:4px">▲ הנקודה החזקה ביותר: <b>${best.n}</b> (${N(best.v)})</div>`:''}${worst&&worst.s<=-0.25?`<div class="dn">▼ הנקודה החלשה ביותר: <b>${worst.n}</b> (${N(worst.v)})</div>`:''}</div>
    <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div>${bp?`<div class="big2">${N(f(bp.p_final*100,0)+'%')}</div><div class="mut">לפי ההיסטוריה של המניה · טווח ${N(f(bp.ci[0]*100,0))}–${N(f(bp.ci[1]*100,0)+'%')}</div><div class="mut" style="font-size:12px;margin-top:4px">מודל ניסיוני: ${up==null?'--':N(f(up)+'%')} (לא עבר בדיקה)</div>`:`<div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div>`}</div>
