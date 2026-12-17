@@ -1530,6 +1530,19 @@ function mobileEnhance(c){
 function setRange(d){S.sdays=d;localStorage.sdays=d;load()}
 function toggleSC(k){SC[k]=!SC[k];load()}
 let PC=null;
+function histTP(c,dir,sp,tp,NH){
+  // every past day: enter at that close, same % stop / % target, up to NH days. Same day both touched = stop (conservative).
+  const H=c.h,L=c.l,C=c.c,n=C.length;let w=0,ls=0,nt=0;const R=[];
+  for(let i=0;i+1<n;i++){const e=C[i];if(e==null)continue;const up=e*(1+dir*tp),st=e*(1-dir*sp);let r=null,j=i+1;
+    for(;j<n&&j<=i+NH;j++){const hi=H[j],lo=L[j];if(hi==null||lo==null)continue;
+      const hitS=dir>0?lo<=st:hi>=st,hitT=dir>0?hi>=up:lo<=up;
+      if(hitS){r=-1;ls++;break}if(hitT){r=tp/sp;w++;break}}
+    if(r==null){if(j<=i+NH)continue;const x=C[Math.min(i+NH,n-1)];if(x==null)continue;r=dir*(x/e-1)/sp;nt++}
+    R.push(r)}
+  const m=R.length;if(m<60)return null;
+  const mean=R.reduce((a,b)=>a+b,0)/m,sd=Math.sqrt(R.reduce((a,b)=>a+(b-mean)**2,0)/(m-1)),neff=Math.max(2,m/NH),se=sd/Math.sqrt(neff);
+  return {p:w/m,pl:ls/m,pn:nt/m,ev:mean,lo:mean-1.96*se,hi:mean+1.96*se,m,neff}
+}
 function planHTML(c){
   PC=c;
   const P=c.price,A=c.stats.atr*P/100,lv=c.levels||{},v6=c.vol60||{},last=a=>{if(!a)return null;for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null};
@@ -1559,20 +1572,24 @@ function planHTML(c){
   const t2=t2l?t2l[1]:P+dir*Math.max(3*rk,Math.abs(t1-P)*1.5),rr=Math.abs(t1-P)/rk;
   const sh=Math.max(0,Math.min(Math.floor(acct*risk/100/rk),Math.floor(acct/P))),pos=sh*P,loss=sh*rk;
   const E=(t1+2*stop)/3;
-  const rrTone=rr>=2?['up','יחס טוב: היעד רחוק לפחות פי 2 מהסיכון']:(rr>=1.2?['','יחס גבולי']:['dn','לא כדאי עכשיו: היעד קרוב מדי לעומת הסיכון']);
+  const rrTone=['',rr>=1?`היעד רחוק פי ${f(rr,1)} מהסטופ`:'היעד קרוב יותר מהסטופ'];
+  const NH=20,ht=histTP(c,dir,rk/P,Math.abs(t1-P)/P,NH),be=1/(1+rr);
+  const evTone=!ht?['','--','אין מספיק היסטוריה']:(ht.lo>0?['up','חיובית','גם הקצה הנמוך של הטווח מעל 0']:(ht.hi<0?['dn','שלילית','גם הקצה הגבוה של הטווח מתחת ל-0']:['','לא ברורה','הטווח כולל את 0: ההיסטוריה לא מכריעה']));
   const head=dir>0?`<div class="msg" style="text-align:right;margin-bottom:10px;color:var(--g)">▲ כיוון: קנייה (ציון ${N(sg(sc)+f(sc*100,0))})</div>`:`<div class="msg" style="text-align:right;margin-bottom:10px;color:var(--r)">▼ כיוון: מכירה (ציון ${N(f(sc*100,0))}). אם אתה מחזיק: שקול יציאה. מכירה בחסר (short) רק אם אתה יודע מה אתה עושה.</div>`;
   return head0+head+`<div class="kgrid">
    <div class="kt"><span>כניסה</span><b>${D(P)}</b><i>מחיר עכשיו</i></div>
    <div class="kt"><span>סטופ (יציאה בהפסד)</span><b class="dn">${D(stop)}</b><i>${pct((stop/P-1)*100)} · ${why}</i></div>
    <div class="kt"><span>יעד 1</span><b class="up">${D(t1)}</b><i>${pct((t1/P-1)*100)} · ${tl?'הרמה הראשונה בדרך: '+tl[0]:'אין רמה בדרך: פי 2 מהסיכון'}</i></div>
    <div class="kt"><span>יעד 2</span><b class="up">${D(t2)}</b><i>${pct((t2/P-1)*100)} · ${t2l?t2l[0]:'אין רמה בדרך, לפי יחס'}</i></div>
-   <div class="kt"><span>סיכון : סיכוי</span><b class="${rrTone[0]}"><bdi dir="ltr">1 : ${f(rr,1)}</bdi></b><i>${rrTone[1]}</i></div>
+   <div class="kt"><span>סיכון : סיכוי</span><b class="${rrTone[0]}"><bdi dir="ltr">1 : ${f(rr,1)}</bdi></b><i>${rrTone[1]} · כדי להרוויח צריך שהיעד יגיע ראשון ביותר מ-${N(f(be*100,0)+'%')} מהפעמים</i></div>
+   <div class="kt"><span>בעבר: היעד הגיע לפני הסטופ</span><b class="${ht&&ht.p>be?'up':(ht?'dn':'')}">${ht?N(f(ht.p*100,0)+'%'):'--'}</b><i>${ht?`הסטופ קודם ${N(f(ht.pl*100,0)+'%')} · אף אחד תוך ${NH} ימים ${N(f(ht.pn*100,0)+'%')}`:''}</i></div>
+   <div class="kt"><span>תוחלת לפי ההיסטוריה</span><b class="${evTone[0]}">${ht?N(sg(ht.ev)+f(ht.ev,2)+'R'):'--'}</b><i>${evTone[1]}${ht?` · טווח ${N(sg(ht.lo)+f(ht.lo,2))} עד ${N(sg(ht.hi)+f(ht.hi,2))}R · ${evTone[2]}`:''}</i></div>
    <div class="kt"><span>כמה מניות</span><b>${N(sh.toLocaleString())}</b><i>${N('$'+Math.round(pos).toLocaleString())} = ${N(f(pos/acct*100,0)+'%')} מהתיק</i></div>
    <div class="kt"><span>הפסד מקסימלי בסטופ</span><b class="dn">${N('$'+Math.round(loss).toLocaleString())}</b><i>${N(f(risk,2)+'%')} מהתיק</i></div>
    <div class="kt"><span>הגדרות</span><i style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">תיק $<input id="pacct" type="number" inputmode="decimal" value="${acct}" style="width:90px;font-size:16px;padding:4px 6px;text-transform:none" onchange="setPlan()"> סיכון %<input id="prisk" type="number" inputmode="decimal" step="0.25" value="${risk}" style="width:64px;font-size:16px;padding:4px 6px" onchange="setPlan()"></i></div></div>
    ${rr<1.2&&dir*(E-stop)>0&&dir*(P-E)>0?`<div class="msg" style="text-align:right;margin-top:10px">כניסה טובה יותר לפי הספר: ${dir>0?'לחכות לירידה ל':'לחכות לעלייה ל'}<b>${D(E)}</b> (${pct((E/P-1)*100)}). שם, עם אותו סטופ ויעד, היחס הוא 1:2.</div>`:''}
    ${c.lean.earn_soon?'<div class="earnw" style="margin-top:10px">⚠ דוח רבעוני צפוי בשבוע הקרוב: המחיר יכול לקפוץ מעבר לסטופ. לשקול להקטין כמות או לחכות לאחרי הדוח.</div>':''}
-   <div class="caution" style="margin-top:10px">איך זה מחושב: הסטופ מעבר לתמיכה הקרובה (או ההתנגדות, במכירה) עם מרווח של חצי ATR, ובין 1 ל-4 ATR מהמחיר. יעד 1 הוא המכשול הראשון בכיוון העסקה (שם המחיר עלול להיעצר), ויעד 2 הרמה שאחריו. אם המכשול קרוב מהסטופ, העסקה לא כדאית לפי הספר. כמות המניות נקבעת כך שאם הסטופ נפגע תפסיד בדיוק את אחוז הסיכון שבחרת. מקובל 0.5%-2%.</div>`;
+   <div class="caution" style="margin-top:10px">איך זה מחושב: הסטופ מעבר לתמיכה הקרובה (או ההתנגדות, במכירה) עם מרווח של חצי ATR, ובין 1 ל-4 ATR מהמחיר. יעד 1 הוא המכשול הראשון בכיוון העסקה (שם המחיר עלול להיעצר), ויעד 2 הרמה שאחריו. אם המכשול קרוב מהסטופ, העסקה לא כדאית לפי הספר. כמות המניות נקבעת כך שאם הסטופ נפגע תפסיד בדיוק את אחוז הסיכון שבחרת. מקובל 0.5%-2%.<br>"בעבר" ו"תוחלת": אותה עסקה (אותו מרחק באחוזים לסטופ וליעד) נבדקה על כל יום ב-${N(c.c.length)} ימי המסחר האחרונים של ${S.sym}, עד ${NH} ימי מסחר. R = הסיכון שלך: <bdi dir="ltr">+1R</bdi> = הרווחת סכום שווה להפסד בסטופ. יום שבו נגעו גם בסטופ וגם ביעד נספר כסטופ. זו בדיקה על כל הימים, לא רק על ימים עם ציון דומה, והיא כוללת את המגמה של המניה בתקופה הזו, שלא בהכרח תימשך.</div>`;
 }
 function setPlan(){try{const a=+$('pacct').value,r=+$('prisk').value;if(a>0)localStorage.pacct=a;if(r>0&&r<=10)localStorage.prisk=r}catch(e){}if(PC)$('plan').innerHTML=planHTML(PC)}
 
