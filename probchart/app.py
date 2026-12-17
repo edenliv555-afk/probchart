@@ -928,6 +928,7 @@ def chart_data(sym, days):
                   "rv": None if np.isnan(rv.iloc[-1]) else round(float(rv.iloc[-1]), 2),
                   "rs3": None if len(c) < 64 else round((ret(63) or 0) - float(spy_al.iloc[-1] / spy_al.iloc[-64] - 1) * 100, 1)},
         "market": market_weather(spy), "regime": _regime(spy),
+        "lag": int((spy.index > df.index[-1]).sum()), "last_bar": df.index[-1].strftime("%Y-%m-%d"),
     }
 
 
@@ -1809,6 +1810,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
   $('app').innerHTML=`
   <section class="dtop${bp?' hasbp':''}">
    <div class="card verdict lv-${lv}" style="grid-area:v"><div class="eyebrow">לפי הנתונים, ברגע הזה</div>
+    ${c.lag>0?`<div class="earnw">⚠ הנתון האחרון של ${N(S.sym)} הוא מ-${N(c.last_bar)}, ${c.lag==1?'יום מסחר אחד':N(c.lag)+' ימי מסחר'} לפני השוק (אולי המסחר בה הופסק). הניתוח לא עדכני.</div>`:''}
     <div class="t"><span class="badge">${lv=='up'?'▲':(lv=='down'?'▼':'⚖')}</span>${line}</div>
     ${mt?`<div class="mtf"><span class="${mt.weekly>=0.6?'up':(mt.weekly<=-0.6?'dn':'mut')}">שבועי ${mt.weekly>=0.6?'▲':(mt.weekly<=-0.6?'▼':'◆')}</span><span class="${mt.daily>=0.6?'up':(mt.daily<=-0.6?'dn':'mut')}">יומי ${mt.daily>=0.6?'▲':(mt.daily<=-0.6?'▼':'◆')}</span><em>${mt.align}</em></div>`:''}
     ${earnSoon?`<div class="earnw">⚠ דוח רבעוני ${nw.earn_src=='finnhub'?'':'משוער '}${nw.days_to==0?'היום':(nw.days_to==1?'מחר':'בעוד '+N(nw.days_to)+' ימי מסחר')} (${N(nw.next_earn)}${nw.earn_src=='finnhub'?', לפי לוח הדוחות של Finnhub':', הערכה'}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
