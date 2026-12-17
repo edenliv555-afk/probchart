@@ -1209,13 +1209,14 @@ def lean_report():
         out["by_h"][str(int(h))] = {"matured": int(len(g)), "days": int(g["date"].nunique()), "rows": rows,
                                      "all_up": round(float(g["up"].mean()) * 100, 1), "all_ret": round(float(g["ret"].mean()) * 100, 2),
                                      "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_days": len(ics),
-                                     "sigs": _sig_report(g)}
+                                     "sigs": _sig_report(g, int(h))}
     return out
 
 
-def _sig_report(g):
+def _sig_report(g, h=1):
     """Per-component live check. Stock-specific signals: daily rank correlation (signal vs return over SPY) across stocks.
-    Market-wide signals (same value for every stock that day): did the sign match SPY's direction, day by day."""
+    Market-wide signals (same value for every stock that day): did the sign match SPY's direction, day by day.
+    Significance (t) uses only every h-th date, so h-day outcomes do not overlap. hit% comes with its chance level ("base")."""
     from scipy.stats import spearmanr
     if "sig" not in g.columns:
         return []
@@ -1234,22 +1235,32 @@ def _sig_report(g):
         if (per_day <= 1).mean() > 0.8:  # market-wide signal
             d = x.groupby("date").agg(s=("s", "first"), spy=("spy", "first"))
             d = d[d["s"].abs() >= 0.2]
-            rows.append({"n": n_, "kind": "market", "days": int(len(d)), "ic": None, "ic_t": None,
-                         "hit": round(float((np.sign(d["s"]) == np.sign(d["spy"])).mean()) * 100, 1) if len(d) else None, "obs": int(len(d))})
+            pu = float((d["spy"] > 0).mean()) if len(d) else 0.5
+            base = float(np.where(d["s"] > 0, pu, 1 - pu).mean()) if len(d) else None
+            rows.append({"n": n_, "kind": "market", "days": int(len(d)), "ind": int(len(d.iloc[::max(1, h)])), "ic": None, "ic_t": None,
+                         "hit": round(float((np.sign(d["s"]) == np.sign(d["spy"])).mean()) * 100, 1) if len(d) else None,
+                         "base": round(base * 100, 1) if base is not None else None, "obs": int(len(d))})
             continue
-        ics = []
-        for _, y in x.groupby("date"):
+        ics, dts = [], []
+        for dt, y in x.groupby("date"):
             if len(y) >= 20 and y["s"].nunique() > 2:
                 v = spearmanr(y["s"], y["ex"])[0]
                 if not np.isnan(v):
                     ics.append(v)
+                    dts.append(dt)
+        ind = ics[::max(1, h)]  # non-overlapping dates only
         strong = x[x["s"].abs() >= 0.3]
         t = None
-        if len(ics) >= 5 and np.std(ics, ddof=1) > 0:
-            t = round(float(np.mean(ics) / (np.std(ics, ddof=1) / np.sqrt(len(ics)))), 2)
-        rows.append({"n": n_, "kind": "stock", "days": len(ics), "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_t": t,
+        if len(ind) >= 5 and np.std(ind, ddof=1) > 0:
+            t = round(float(np.mean(ind) / (np.std(ind, ddof=1) / np.sqrt(len(ind)))), 2)
+        base = None
+        if len(strong):
+            pu = x.assign(u=(x["ex"] > 0).astype(float)).groupby("date")["u"].mean()
+            pd_ = strong["date"].map(pu)
+            base = round(float(np.where(strong["s"] > 0, pd_, 1 - pd_).mean()) * 100, 1)
+        rows.append({"n": n_, "kind": "stock", "days": len(ics), "ind": len(ind), "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_t": t,
                      "hit": round(float((np.sign(strong["s"]) == np.sign(strong["ex"])).mean()) * 100, 1) if len(strong) else None,
-                     "obs": int(len(strong))})
+                     "base": base, "obs": int(len(strong))})
     rows.sort(key=lambda r: -(r["ic"] if r["ic"] is not None else -9))
     return rows
 
@@ -1305,7 +1316,8 @@ def scan_loop():
 PAGE = r"""<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>מכ״ם הסתברות</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <style>
 :root{--bg:#090d13;--s1:#101722;--s2:#151e2c;--bd:#222d3f;--bd2:#2d3b52;--tx:#e9eef5;--mu:#8593a6;--g:#34d37a;--r:#ff6b6b;--b:#5aa2ff;--a:#f5b942;--gy:#76849a}
 *{box-sizing:border-box}
@@ -1500,8 +1512,9 @@ async function loadLean(){
        <p class="sub">כל אחד מהסימנים שמרכיבים את הציון, נבדק לבד על מה שקרה בפועל, מול SPY. מסודר מהטוב לגרוע.</p>
        <table><tr><th>רכיב</th><th>מתאם</th><th>פגיעה בכיוון</th><th>ימים</th></tr>
        ${sg2.map(y=>`<tr><td><b>${E(y.n)}</b>${y.kind=='market'?'<div class="mut">מצב שוק: נבדק מול כיוון SPY</div>':''}</td>
-         <td class="${ok(y.ic)}" style="white-space:nowrap">${y.ic==null?'--':N(sg(y.ic)+f(y.ic,3))} ${bar(y.ic)}${y.ic_t!=null&&Math.abs(y.ic_t)>=2?' <b title="מובהק">✓</b>':''}</td>
-         <td>${y.hit==null?'--':N(y.hit+'%')}<div class="mut">${N(y.obs)} מקרים</div></td><td>${N(y.days)}</td></tr>`).join('')}</table>
+         <td class="${ok(y.ic)}" style="white-space:nowrap">${y.ic==null?'--':N(sg(y.ic)+f(y.ic,3))} ${bar(y.ic)}${y.ic_t!=null&&Math.abs(y.ic_t)>=3?' <b title="חזק מספיק כדי לא לצאת במקרה (|t|≥3)">✓</b>':''}</td>
+         <td>${y.hit==null?'--':N(y.hit+'%')}<div class="mut">${y.base!=null?'במקרה: '+N(y.base+'%')+' · ':''}${N(y.obs)} מקרים</div></td><td>${N(y.days)}${y.ind!=null&&y.ind!=y.days?`<div class="mut">${N(y.ind)} בלתי-תלויים</div>`:''}</td></tr>`).join('')}</table>
+       <div class="caution" style="margin-top:10px">⚠ נבדקים כאן ${N(sg2.length)} רכיבים בכמה אופקים. גם בלי שום יכולת, 1–2 מהם ייראו טובים במקרה. לכן ✓ מופיע רק כשהתוצאה חזקה מאוד (|t|≥3), והיא מחושבת רק על ימים שהתוצאות שלהם לא חופפות (כל ${N(h)} ימים). "במקרה" = כמה היה יוצא בניחוש עיוור באותם ימים: רכיב טוב צריך להיות מעליו. שינוי משקל ברכיב רק לפי הכלל שנקבע מראש (60 ימי מסחר לפחות), ורק באישורך.</div>
        <div class="caution" style="margin-top:10px"><b>מתאם</b>: האם מניות שקיבלו ברכיב הזה ציון גבוה יותר הצליחו יותר מ-SPY באותו יום. 0 = אין קשר, מעל +0.03 לאורך זמן = הרכיב עובד, מתחת ל-0.03- = הרכיב הפוך. <b>פגיעה בכיוון</b>: כשהרכיב היה ברור (חזק), באיזה אחוז מהמקרים הכיוון התאים. 50% = מטבע. ✓ = עקבי מספיק כדי לא להיות מקרי (אחרי 5 ימים לפחות). פחות מ-20 ימים = רעש.</div></section>`}}
   $('app').innerHTML=calibHTML(cb)+html;$('st').textContent='מתעדכן אוטומטית אחרי כל סגירה';
 }
@@ -1653,7 +1666,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
    <div style="height:110px;position:relative"><canvas id="d3"></canvas></div>
    <div style="height:110px;position:relative"><canvas id="d4"></canvas></div>
    <div class="legend2"><span><i style="background:#34d37a"></i>נר עולה</span><span><i style="background:#ff6b6b"></i>נר יורד</span><span><i style="background:#f5b942"></i>ממוצע 50</span><span><i style="background:#5aa2ff"></i>ממוצע 200</span><span><i style="background:#c084fc"></i>ממוצע 20</span>${pats.length?'<span>▲▼ תבנית שזוהתה</span>':''}<span style="color:var(--tx)">טיפ: גרור עם העכבר על גרף הנרות (בטלפון: לחיצה ארוכה ואז גרירה) כדי לסמן טווח ולראות את פרופיל הנפח שלו</span></div></section>
-  <section class="card sec" id="vpsec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>פרופיל נפח ודלתא לטווח שסימנת</h2><p class="sub" style="margin:0">כמה מסחר נעשה בכל רמת מחיר, איפה נמצא אזור הערך, ומי שולט (קירוב). סמן טווח בגרף למעלה או בחר מהיר:</p></div>
+  <section class="card sec" id="vpsec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>פרופיל נפח ודלתא לטווח שסימנת</h2><p class="sub" style="margin:0">כמה מסחר נעשה בכל רמת מחיר, איפה נמצא אזור הערך, ומי שולט (קירוב). <span class="pst">תיאור בלבד: בבדיקה שלנו לא חזה תשואה (0 מתוך 100)</span> סמן טווח בגרף למעלה או בחר מהיר:</p></div>
    <div class="seg"><button onclick="presetSel(20)">20 ימים</button><button onclick="presetSel(60)">60 ימים</button><button onclick="presetSel(120)">120 ימים</button><button onclick="presetSel(0)">כל הטווח</button></div></div>
    <div id="vpbody" style="margin-top:12px"><div class="msg">טוען...</div></div></section>
   <section class="card sec"><h2>המספרים המרכזיים</h2><p class="sub">הכול במקום אחד, כדי שתוכל לשפוט בעצמך.</p>
