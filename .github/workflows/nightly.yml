@@ -33,6 +33,13 @@ jobs:
           fi
       - if: steps.chk.outputs.ok == '1'
         run: pip install -r requirements.txt
+      - name: unit tests (stop here if the code is broken)
+        if: steps.chk.outputs.ok == '1'
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          pip install pytest
+          python -m pytest probchart/test_stock_prob.py probchart/test_calib_live.py probchart/test_ci_checks.py -q
       - name: compute
         if: steps.chk.outputs.ok == '1'
         env:
@@ -46,6 +53,14 @@ jobs:
         run: |
           python probchart/export_static.py
           python probchart/make_site.py
+      - name: checks before anything is saved or published
+        if: steps.chk.outputs.ok == '1'
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python probchart/ci_checks.py data site
+          python probchart/ci_checks.py append .
       - name: save live record
         if: steps.chk.outputs.ok == '1'
         run: |
@@ -53,6 +68,15 @@ jobs:
           git config user.email "probchart-bot@users.noreply.github.com"
           git add probchart/live_log
           git diff --cached --quiet || (git commit -m "live record $(date -u +%F)" && git pull --rebase -q && git push)
+      - name: render check (open the built site in a headless browser)
+        if: steps.chk.outputs.ok == '1'
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python probchart/ci_render.py site
       - name: publish app
         if: steps.chk.outputs.ok == '1'
         run: |
