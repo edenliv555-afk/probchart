@@ -2,7 +2,7 @@ name: update
 on:
   schedule:
     - cron: "45 21 * * 1-5"        # after the US close: full update + live record
-    - cron: "40 14,16,18 * * 1-5"  # during the session: refresh prices and scores
+    - cron: "40 14-20 * * 1-5"     # every hour during the session (09:40-15:40 ET in winter): refresh prices and scores
   workflow_dispatch:
 permissions:
   contents: write
