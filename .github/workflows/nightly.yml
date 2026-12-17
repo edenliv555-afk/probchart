@@ -39,7 +39,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           pip install pytest
-          python -m pytest probchart/test_stock_prob.py probchart/test_calib_live.py probchart/test_ci_checks.py -q
+          python -m pytest probchart/test_stock_prob.py probchart/test_calib_live.py probchart/test_ci_checks.py probchart/test_page_calc.py probchart/test_live_record.py -q
       - name: compute
         if: steps.chk.outputs.ok == '1'
         env:

@@ -144,7 +144,7 @@ def alpaca_bars(sym, start, feed="sip"):
     rows, tok = [], None
     while True:
         url = (f"https://data.alpaca.markets/v2/stocks/{sym}/bars?timeframe=1Day&start={start}{end}"
-               f"&adjustment=split&feed={feed}&limit=1000" + (f"&page_token={tok}" if tok else ""))
+               f"&adjustment=all&feed={feed}&limit=1000" + (f"&page_token={tok}" if tok else ""))
         req = urllib.request.Request(url, headers={"APCA-API-KEY-ID": kid, "APCA-API-SECRET-KEY": sec})
         for attempt in range(6):
             try:
@@ -187,7 +187,8 @@ def get_hist(sym, max_age=900):
             scale = df["Close"].iloc[-1] / tail.loc[last, "Close"]
             feed = tail.attrs.get("feed", "iex")
             tail = tail[tail.index > last].copy()
-            tail[["Open", "High", "Low", "Close"]] *= scale  # prices only; volume stays in shares
+            tail[["Open", "High", "Low", "Close"]] *= scale
+            tail["Volume"] /= scale  # a split after the join multiplies share counts by the same factor
             df = pd.concat([df, tail])
             df.attrs["feed"] = feed
     else:
@@ -198,7 +199,25 @@ def get_hist(sym, max_age=900):
     return df
 
 
+def _in_session(now=None):
+    """Regular US session (weekday 9:30-16:00 New York). Holidays are not modelled: then there is no new bar either."""
+    now = now or datetime.now(NY)
+    m = now.hour * 60 + now.minute
+    return now.weekday() < 5 and 9 * 60 + 30 <= m < 16 * 60
+
+
+def _news_cutoff(now=None):
+    """Headlines after this time are ignored for the tone score: after 16:00 ET on a weekday it is that day's close,
+    so the score logged after the close (and measured from that close) never uses after-hours news."""
+    now = now or datetime.now(NY)
+    if now.weekday() < 5 and now.hour >= 16:
+        return now.replace(hour=16, minute=0, second=0, microsecond=0)
+    return now
+
+
 def get_live(sym):
+    if not _in_session():
+        return (None, None)
     p = get_alpaca_price(sym)
     return (p, "Alpaca (IEX)") if p else (None, None)
 
@@ -549,8 +568,8 @@ def vprofile(sym, start, end, bins=40):
     pos = "מעל אזור הערך" if last > edges[b_ + 1] else ("מתחת לאזור הערך" if last < edges[a_] else "בתוך אזור הערך")
     delta = float(buy.sum() - sell.sum())
     return {"symbol": sym, "start": seg.index[0].strftime("%Y-%m-%d"), "end": seg.index[-1].strftime("%Y-%m-%d"), "n": int(len(seg)),
-            "levels": [round(float(x), 2) for x in mid], "buy": [round(float(x) / 1e6, 3) for x in buy], "sell": [round(float(x) / 1e6, 3) for x in sell],
-            "poc": round(float(mid[poc]), 2), "vah": round(float(edges[b_ + 1]), 2), "val": round(float(edges[a_]), 2), "va": [int(a_), int(b_)],
+            "levels": [round(float(x), 4) for x in mid], "buy": [round(float(x) / 1e6, 3) for x in buy], "sell": [round(float(x) / 1e6, 3) for x in sell],
+            "poc": round(float(mid[poc]), 4), "poc_i": int(poc), "vah": round(float(edges[b_ + 1]), 4), "val": round(float(edges[a_]), 4), "va": [int(a_), int(b_)],
             "last": round(last, 2), "pos": pos, "dist_poc": round((last / float(mid[poc]) - 1) * 100, 1),
             "delta_ratio": round(delta / float(tot.sum()) * 100, 1), "cum_delta": cum[-1] if cum else 0,
             "ret": round(float(seg["Close"].iloc[-1] / seg["Close"].iloc[0] - 1) * 100, 1), "hi": round(hi, 2), "lo": round(lo, 2),
@@ -687,13 +706,14 @@ def news(sym, max_age=900, pages=6):
         if not tok:
             break
     now = datetime.now(timezone.utc)
+    cut = pd.Timestamp(_news_cutoff())
     out_items = []
     tone7, n7 = 0, 0
     for n in items:
         t = pd.Timestamp(n["created_at"]).tz_convert(NY)
         h = n.get("headline") or ""
         tn = _tone(h)
-        if (now - t.tz_convert("UTC")).days < 7:
+        if t <= cut and (cut - t).days < 7:
             tone7 += tn
             n7 += 1
         if len(out_items) < 10:
@@ -782,7 +802,7 @@ def chart_data(sym, days):
     sh_end = sh.index[-1] if sh is not None else df.index[0]
     c, hi, lo, op, v = df["Close"], df["High"], df["Low"], df["Open"], df["Volume"]
     sma = {n: c.rolling(n).mean() for n in (20, 50, 200)}
-    sd20 = c.rolling(20).std()
+    sd20 = c.rolling(20).std(ddof=0)
     d = c.diff()
     rsi = 100 - 100 / (1 + d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean() / (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean().replace(0, np.nan))
     macd = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
@@ -808,8 +828,8 @@ def chart_data(sym, days):
     hi52, lo52 = float(hi.iloc[-252:].max()), float(lo.iloc[-252:].min())
     tr = pd.concat([hi - lo, (hi - c.shift()).abs(), (lo - c.shift()).abs()], axis=1).max(axis=1)
     last = float(c.iloc[-1])
-    levels = {"res60": round(float(hi.iloc[-60:].max()), 2), "sup60": round(float(lo.iloc[-60:].min()), 2),
-              "res20": round(float(hi.iloc[-20:].max()), 2), "sup20": round(float(lo.iloc[-20:].min()), 2)}
+    levels = {"res60": round(float(hi.iloc[-61:-1].max()), 2), "sup60": round(float(lo.iloc[-61:-1].min()), 2),
+              "res20": round(float(hi.iloc[-21:-1].max()), 2), "sup20": round(float(lo.iloc[-21:-1].min()), 2)}
     pats = []
     try:
         import patterns as PT
@@ -820,6 +840,7 @@ def chart_data(sym, days):
         "symbol": sym, "price": price or last, "src": src or "סגירה אחרונה", "chg": round(float(c.iloc[-1] / c.iloc[-2] - 1) * 100, 2),
         "dates": [x.strftime("%Y-%m-%d") for x in df.index[sel]],
         "o": ser(op, 2), "h": ser(hi, 2), "l": ser(lo, 2), "c": ser(c, 2),
+        "hx": None if days >= 1000 else {k: [None if np.isnan(x_) else round(float(x_), 2) for x_ in x.iloc[-756:]] for k, x in (("o", op), ("h", hi), ("l", lo), ("c", c))},
         "sma20": ser(sma[20], 2), "sma50": ser(sma[50], 2), "sma200": ser(sma[200], 2),
         "bbu": ser(sma[20] + 2 * sd20, 2), "bbl": ser(sma[20] - 2 * sd20, 2),
         "rsi": ser(rsi, 1), "macd": ser(macd, 3), "msig": ser(msig, 3), "mhist": ser(macd - msig, 3),
@@ -827,11 +848,11 @@ def chart_data(sym, days):
         "stats": {"r5": ret(5), "r21": ret(21), "r63": ret(63), "r126": ret(126), "r252": ret(252),
                   "hi52": round(hi52, 2), "lo52": round(lo52, 2), "from_hi": round((last / hi52 - 1) * 100, 1), "from_lo": round((last / lo52 - 1) * 100, 1),
                   "pos52": round((last - lo52) / (hi52 - lo52 + 1e-9) * 100), "beta": None if beta is None else round(beta, 2),
-                  "atr": round(float(tr.rolling(14).mean().iloc[-1] / last) * 100, 2), "rsi": round(float(rsi.iloc[-1]), 0),
+                  "atr": round(float(tr.ewm(alpha=1 / 14, adjust=False).mean().iloc[-1] / last) * 100, 2), "rsi": round(float(rsi.iloc[-1]), 0),
                   "d200": None if np.isnan(sma[200].iloc[-1]) else round((last / float(sma[200].iloc[-1]) - 1) * 100, 1),
                   "d50": None if np.isnan(sma[50].iloc[-1]) else round((last / float(sma[50].iloc[-1]) - 1) * 100, 1),
                   "rv": None if np.isnan(rv.iloc[-1]) else round(float(rv.iloc[-1]), 2),
-                  "rs3": None if len(c) < 64 else round((ret(63) or 0) - float(spy.iloc[-1] / spy.iloc[-64] - 1) * 100, 1)},
+                  "rs3": None if len(c) < 64 else round((ret(63) or 0) - float(spy_al.iloc[-1] / spy_al.iloc[-64] - 1) * 100, 1)},
         "market": market_weather(spy), "regime": _regime(spy),
     }
 
@@ -1013,7 +1034,7 @@ def lean_from(a, b, c, nw):
     base = a["stats"]["base_rate"]
     up = a["now"]["up"] if a.get("now") else None
     tilt = 0 if up is None else up - base
-    sig.append({"n": "הסתברות קצרת טווח (מודל סטטיסטי)", "s": 0 if up is None else _cl(tilt, 5), "w": 0.5,
+    sig.append({"n": "הסתברות קצרת טווח (מודל סטטיסטי)", "s": 0 if up is None else _cl(tilt, 5), "w": 0 if up is None else 0.5,
                 "v": "--" if up is None else f"{up:.1f}% מול {base:.1f}% בממוצע", "d": "המודל לא הוכח כמבדיל, לכן משקלו נמוך"})
     ts = a.get("tech_score", 0)
     sig.append({"n": "ניתוח טכני של הגרף", "s": _cl(ts, 100), "w": 1.5, "v": f"ציון {'+' if ts > 0 else ''}{ts}",
@@ -1147,20 +1168,49 @@ def _lean_preds():
     return d[[c for c in ["date", "sym", "price", "score", "line", "earn_soon", "sig"] if c in d.columns]]
 
 
+def _session_over(ts):
+    """True if the daily bar dated ts is a finished session (its date is before today in New York, or it is after 16:30 ET)."""
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("America/New_York"))
+    d = pd.Timestamp(ts).date()
+    return d < now.date() or (d == now.date() and now.hour * 60 + now.minute >= 16 * 60 + 30)
+
+
+def _outcomes_raw():
+    """(all rows of lean_outcomes.csv, set of voided (date,h)). Rows are never edited; corrections are appended."""
+    of = LIVE_DIR / "lean_outcomes.csv"
+    o = pd.read_csv(of) if of.exists() else pd.DataFrame(columns=["date", "sym", "h", "ret", "spy_ret", "up"])
+    o["date"] = o["date"].astype(str)
+    vf = LIVE_DIR / "lean_outcomes_void.csv"
+    void = set()
+    if vf.exists():
+        v = pd.read_csv(vf)
+        void = set(zip(v["date"].astype(str), v["h"].astype(int)))
+    return o, void
+
+
+def lean_outcomes():
+    """The valid outcome per (date,sym,h): the last row written; a voided (date,h) counts only once a correction row exists."""
+    o, void = _outcomes_raw()
+    if o.empty:
+        return o
+    n = o.groupby(["date", "sym", "h"])["ret"].transform("size")
+    bad = [(d, int(h)) in void for d, h in zip(o["date"], o["h"])]
+    o = o[~(pd.Series(bad, index=o.index) & (n == 1))]
+    return o.drop_duplicates(["date", "sym", "h"], keep="last")
+
+
 def lean_resolve():
-    """Append realized returns (stock and SPY, close to close) once each horizon has passed. Append-only."""
+    """Append realized returns (stock and SPY, close to close) once each horizon has passed and that session is over. Append-only."""
     pr = _lean_preds()
     if pr is None:
         return
     of = LIVE_DIR / "lean_outcomes.csv"
-    done = set()
-    if of.exists():
-        o = pd.read_csv(of)
-        done = set(zip(o["date"].astype(str), o["sym"], o["h"]))
+    done = set(zip(*[lean_outcomes()[k] for k in ("date", "sym", "h")])) if of.exists() else set()
     spy = get_hist("SPY", max_age=3600)["Close"]
     new = []
     for (d, s_) in pr[["date", "sym"]].drop_duplicates().itertuples(index=False):
-        need = [h for h in LEAN_H if (str(d), s_, h) not in done]
+        need = [h for h in LEAN_H if (str(d), s_, int(h)) not in done]
         if not need:
             continue
         try:
@@ -1172,7 +1222,7 @@ def lean_resolve():
             continue
         i, j = c.index.get_loc(t), spy.index.get_loc(t)
         for h in need:
-            if i + h < len(c) and j + h < len(spy) and c.index[i + h] == spy.index[j + h]:
+            if i + h < len(c) and j + h < len(spy) and c.index[i + h] == spy.index[j + h] and _session_over(c.index[i + h]):
                 r_ = float(c.iloc[i + h] / c.iloc[i] - 1)
                 m_ = float(spy.iloc[j + h] / spy.iloc[j] - 1)
                 new.append({"date": d, "sym": s_, "h": h, "ret": round(r_, 5), "spy_ret": round(m_, 5), "up": int(r_ > 0)})
@@ -1193,7 +1243,8 @@ def lean_report():
     of = LIVE_DIR / "lean_outcomes.csv"
     if not of.exists():
         return out
-    m = pr.merge(pd.read_csv(of), on=["date", "sym"])
+    oc = lean_outcomes()
+    m = pr.merge(oc, on=["date", "sym"])
     from scipy.stats import spearmanr
     for h, g in m.groupby("h"):
         g = g.copy()
@@ -1209,6 +1260,7 @@ def lean_report():
         out["by_h"][str(int(h))] = {"matured": int(len(g)), "days": int(g["date"].nunique()), "rows": rows,
                                      "all_up": round(float(g["up"].mean()) * 100, 1), "all_ret": round(float(g["ret"].mean()) * 100, 2),
                                      "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_days": len(ics),
+                                     "unresolved": int(pr["date"].isin(set(oc.loc[oc["h"] == h, "date"])).sum() - len(g)),
                                      "sigs": _sig_report(g, int(h))}
     return out
 
@@ -1241,6 +1293,8 @@ def _sig_report(g, h=1):
                          "hit": round(float((np.sign(d["s"]) == np.sign(d["spy"])).mean()) * 100, 1) if len(d) else None,
                          "base": round(base * 100, 1) if base is not None else None, "obs": int(len(d))})
             continue
+        cal = sorted(g["date"].unique())
+        keep = set(cal[::max(1, h)])
         ics, dts = [], []
         for dt, y in x.groupby("date"):
             if len(y) >= 20 and y["s"].nunique() > 2:
@@ -1248,7 +1302,7 @@ def _sig_report(g, h=1):
                 if not np.isnan(v):
                     ics.append(v)
                     dts.append(dt)
-        ind = ics[::max(1, h)]  # non-overlapping dates only
+        ind = [v for v, dt in zip(ics, dts) if dt in keep]  # non-overlapping trading dates only
         strong = x[x["s"].abs() >= 0.3]
         t = None
         if len(ind) >= 5 and np.std(ind, ddof=1) > 0:
@@ -1411,8 +1465,18 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(9,13,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
  #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
  #d1{-webkit-touch-callout:none}
+ .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}
+ .chips button{flex:none;min-height:40px;padding:8px 14px;font-size:14px}
+ .seg button{min-height:40px;padding:9px 14px;font-size:14px}
+ .favb{min-width:44px!important;min-height:44px}
+ input,select{font-size:16px!important}
+ .eyebrow{font-size:12.5px}.kt span{font-size:13px}.kt i{font-size:12.5px;line-height:1.5}.kt b{font-size:19px}
+ .verdict ul{font-size:15px}.sub{font-size:14px}.caution{font-size:13.5px}.mut{font-size:13px}.pst{font-size:12px}
+ .card{padding:16px 14px}
+ button,a,.shd{touch-action:manipulation}
 }
 .pst{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);margin-inline-start:4px;white-space:nowrap}.pst.ok{color:var(--g);border-color:rgba(52,211,122,.35)}.bprob{margin:-4px 0 10px;font-size:14px;line-height:1.6}
+.pline{margin:2px 0 12px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:rgba(255,255,255,.02);font-size:14px;line-height:1.7}.pline a{color:var(--b);white-space:nowrap}
 </style></head><body>
 <div class="top">
  <div class="brand">📡 מכ״ם הסתברות <span class="live"><i></i>חי</span><small>נייר בלבד · לא ייעוץ השקעות</small></div>
@@ -1502,7 +1566,7 @@ async function loadLean(){
   const hs=Object.keys(r.by_h||{});
   if(!hs.length)html+=`<section class="card sec"><div class="msg">עדיין אין תוצאות. התוצאה הראשונה תופיע יום מסחר אחד אחרי הרישום הראשון, ותוצאות של 5 ו-10 ימים אחרי שבוע ושבועיים. כדי שהמספרים יהיו משמעותיים צריך לפחות חודש-חודשיים.</div></section>`;
   for(const h of hs){const x=r.by_h[h];
-    html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.</p>
+    html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.${x.unresolved>0?` ${N(x.unresolved)} תחזיות הבשילו אבל לא נבדקו (חסר יום מסחר בנתונים של המניה), והן לא בחישוב.`:''} התשואה היא שינוי מחיר בלבד, בלי דיבידנדים.</p>
      <table><tr><th>הציון באותו יום</th><th>כמה פעמים</th><th>% שעלו</th><th>תשואה ממוצעת</th><th>מול SPY</th></tr>
      ${x.rows.map(y=>`<tr><td class="${col(y.line)}"><b>${y.line}</b></td><td>${N(y.n)}</td><td>${N(y.up+'%')}</td><td class="${y.ret>=0?'up':'dn'}">${N(sg(y.ret)+f(y.ret,2)+'%')}</td><td class="${y.ex>=0?'up':'dn'}">${N(sg(y.ex)+f(y.ex,2)+'%')}</td></tr>`).join('')}</table>
      <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות למעלה בעמודות "% שעלו" ו"מול SPY", ו"נטייה חזקה למכירה" למטה, באופן עקבי לאורך זמן. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים; 0 = אין קשר, מעל 0.03 לאורך זמן = טוב).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`;
@@ -1518,7 +1582,7 @@ async function loadLean(){
        <div class="caution" style="margin-top:10px"><b>מתאם</b>: האם מניות שקיבלו ברכיב הזה ציון גבוה יותר הצליחו יותר מ-SPY באותו יום. 0 = אין קשר, מעל +0.03 לאורך זמן = הרכיב עובד, מתחת ל-0.03- = הרכיב הפוך. <b>פגיעה בכיוון</b>: כשהרכיב היה ברור (חזק), באיזה אחוז מהמקרים הכיוון התאים. 50% = מטבע. ✓ = עקבי מספיק כדי לא להיות מקרי (אחרי 5 ימים לפחות). פחות מ-20 ימים = רעש.</div></section>`}}
   $('app').innerHTML=calibHTML(cb)+html;$('st').textContent='מתעדכן אוטומטית אחרי כל סגירה';
 }
-const COLDEF=['המספרים המרכזיים','איך הציון הכולל מורכב','מה אומר הגרף','חדשות ודוחות','למה המספרים','פרופיל נפח','תבניות בגרף','מה אומרים הדוחות'];
+const COLDEF=['סיכוי לעלייה לפי ההיסטוריה','תוכנית עסקה לפי הספר','המספרים המרכזיים','איך הציון הכולל מורכב','מה אומר הגרף','חדשות ודוחות','למה המספרים','פרופיל נפח','תבניות בגרף','מה אומרים הדוחות'];
 function mobileEnhance(c){
   if(!matchMedia('(max-width:700px)').matches)return;
   let st={};try{st=JSON.parse(localStorage.colst||'{}')}catch(e){}
@@ -1544,28 +1608,46 @@ function setRange(d){S.sdays=d;localStorage.sdays=d;load()}
 function toggleSC(k){SC[k]=!SC[k];load()}
 let PC=null;
 function histTP(c,dir,sp,tp,NH){
-  // every past day: enter at that close, same % stop / % target, up to NH days. Same day both touched = stop (conservative).
-  const H=c.h,L=c.l,C=c.c,n=C.length;let w=0,ls=0,nt=0;const R=[];
-  for(let i=0;i+1<n;i++){const e=C[i];if(e==null)continue;const up=e*(1+dir*tp),st=e*(1-dir*sp);let r=null,j=i+1;
-    for(;j<n&&j<=i+NH;j++){const hi=H[j],lo=L[j];if(hi==null||lo==null)continue;
+  // every past day with a full NH-day window: enter at that close, same % stop / % target.
+  // same day both touched = stop (conservative); a gap through the stop fills at the open; no hit = exit at the NH-th close.
+  const X=c.hx||c,H=X.h,L=X.l,C=X.c,O=X.o||[],n=C.length;let w=0,ls=0,nt=0;const R=[];
+  for(let i=0;i+NH<n;i++){const e=C[i];if(e==null)continue;const up=e*(1+dir*tp),st=e*(1-dir*sp);let r=null;
+    for(let j=i+1;j<=i+NH;j++){const hi=H[j],lo=L[j];if(hi==null||lo==null)continue;
       const hitS=dir>0?lo<=st:hi>=st,hitT=dir>0?hi>=up:lo<=up;
-      if(hitS){r=-1;ls++;break}if(hitT){r=tp/sp;w++;break}}
-    if(r==null){if(j<=i+NH)continue;const x=C[Math.min(i+NH,n-1)];if(x==null)continue;r=dir*(x/e-1)/sp;nt++}
+      if(hitS){const o=O[j],fill=o==null?st:(dir>0?Math.min(st,o):Math.max(st,o));r=dir*(fill/e-1)/sp;ls++;break}
+      if(hitT){r=tp/sp;w++;break}}
+    if(r==null){const x=C[i+NH];if(x==null)continue;r=dir*(x/e-1)/sp;nt++}
     R.push(r)}
-  const m=R.length;if(m<60)return null;
-  const mean=R.reduce((a,b)=>a+b,0)/m,sd=Math.sqrt(R.reduce((a,b)=>a+(b-mean)**2,0)/(m-1)),neff=Math.max(2,m/NH),se=sd/Math.sqrt(neff);
-  return {p:w/m,pl:ls/m,pn:nt/m,ev:mean,lo:mean-1.96*se,hi:mean+1.96*se,m,neff}
+  const m=R.length,neff=m/NH;if(m<60||neff<10)return null;
+  const mean=R.reduce((a,b)=>a+b,0)/m,sd=Math.sqrt(R.reduce((a,b)=>a+(b-mean)**2,0)/(m-1)),df=neff-1,
+    tq=1.96+2.37/df+2.82/(df*df),se=sd/Math.sqrt(neff);
+  return {p:w/m,pl:ls/m,pn:nt/m,pw:w+ls?w/(w+ls):null,ev:mean,lo:mean-tq*se,hi:mean+tq*se,m,neff}
 }
-function planHTML(c){
-  PC=c;
+function planCalc(c){
   const P=c.price,A=c.stats.atr*P/100,lv=c.levels||{},v6=c.vol60||{},last=a=>{if(!a)return null;for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null};
-  let acct=10000,risk=1;try{acct=+localStorage.pacct||10000;risk=+localStorage.prisk||1}catch(e){}
   const sc=c.lean.score,dir=sc>=0.2?1:(sc<=-0.2?-1:0);
   const sup=[['תמיכה 20 יום',lv.sup20],['תמיכה 60 יום',lv.sup60],['תחתית אזור הערך',v6.val],['ממוצע 50',last(c.sma50)],['ממוצע 200',last(c.sma200)],['שפל 52 שבועות',c.stats.lo52]].filter(x=>x[1]!=null);
   const res=[['התנגדות 20 יום',lv.res20],['התנגדות 60 יום',lv.res60],['ראש אזור הערך',v6.vah],['POC',v6.poc],['שיא 52 שבועות',c.stats.hi52]].filter(x=>x[1]!=null);
   const all=sup.concat(res),
     below=all.filter(x=>x[1]<P-0.5*A).sort((x,y)=>y[1]-x[1]),
     above=all.filter(x=>x[1]>P+0.5*A).sort((x,y)=>x[1]-y[1]);
+  const base={P,A,sc,dir,above,below};
+  if(dir==0)return base;
+  const lvl=dir>0?below[0]:above[0];
+  let stop=lvl?lvl[1]-dir*0.5*A:P-dir*2*A,why=lvl?`${dir>0?'מתחת ל':'מעל '}${lvl[0]} (${N('$'+f(lvl[1],2))}) עם מרווח`:'2 ATR מהמחיר (אין רמה קרובה)';
+  let rk=Math.abs(P-stop);
+  if(rk<A){stop=P-dir*A;rk=A;why='מינימום 1 ATR, כדי שתנודה רגילה לא תפיל';}
+  if(rk>4*A){stop=P-dir*2.5*A;rk=2.5*A;why='הרמה רחוקה מדי, הוגבל ל-2.5 ATR';}
+  const fl=x=>dir<0?Math.max(x,0.05*P):x;  // a short target can't be at or below $0
+  const side=dir>0?above:below,tl=side[0],t1=tl?tl[1]:fl(P+dir*2*rk),t2l=side.find(x=>dir*(x[1]-t1)>0.5*A);
+  const t2=t2l?t2l[1]:fl(P+dir*Math.max(3*rk,Math.abs(t1-P)*1.5)),rr=Math.abs(t1-P)/rk;
+  const E=(t1+2*stop)/3,NH=20,ht=histTP(c,dir,rk/P,Math.abs(t1-P)/P,NH),be=1/(1+rr);
+  return Object.assign(base,{stop,why,rk,tl,t1,t2l,t2,rr,E,NH,ht,be});
+}
+function planHTML(c){
+  PC=c;
+  const pc_=planCalc(c),{P,A,sc,dir,above,below}=pc_;
+  let acct=10000,risk=1;try{acct=+localStorage.pacct||10000;risk=+localStorage.prisk||1}catch(e){}
   const D=x=>N('$'+f(x,2)),pct=x=>N(sg(x)+f(x,1)+'%');
   const head0=`<h2>תוכנית עסקה לפי הספר</h2><p class="sub">כניסה, סטופ ויעד לפי תמיכות, התנגדויות ותנודתיות (ATR ${N('$'+f(A,2))} ליום). לפי הספר, לא הוכח סטטיסטית. נייר בלבד, לא ייעוץ השקעות.</p>`;
   if(dir==0){
@@ -1576,17 +1658,9 @@ function planHTML(c){
      <div class="kt"><span>מחיר עכשיו</span><b>${D(P)}</b><i>ציון ${N(sg(sc)+f(sc*100,0))}</i></div>
      <div class="kt"><span>תנודה יומית רגילה</span><b>${N('±$'+f(A,2))}</b><i>${N(f(c.stats.atr,1)+'%')}</i></div></div>`;
   }
-  const lvl=dir>0?below[0]:above[0];
-  let stop=lvl?lvl[1]-dir*0.5*A:P-dir*2*A,why=lvl?`${dir>0?'מתחת ל':'מעל '}${lvl[0]} (${D(lvl[1])}) עם מרווח`:'2 ATR מהמחיר (אין רמה קרובה)';
-  let rk=Math.abs(P-stop);
-  if(rk<A){stop=P-dir*A;rk=A;why='מינימום 1 ATR, כדי שתנודה רגילה לא תפיל';}
-  if(rk>4*A){stop=P-dir*2.5*A;rk=2.5*A;why='הרמה רחוקה מדי, הוגבל ל-2.5 ATR';}
-  const side=dir>0?above:below,tl=side[0],t1=tl?tl[1]:P+dir*2*rk,t2l=side.find(x=>dir*(x[1]-t1)>0.5*A);
-  const t2=t2l?t2l[1]:P+dir*Math.max(3*rk,Math.abs(t1-P)*1.5),rr=Math.abs(t1-P)/rk;
+  const {stop,why,rk,tl,t1,t2l,t2,rr,E,NH,ht,be}=pc_;
   const sh=Math.max(0,Math.min(Math.floor(acct*risk/100/rk),Math.floor(acct/P))),pos=sh*P,loss=sh*rk;
-  const E=(t1+2*stop)/3;
   const rrTone=['',rr>=1?`היעד רחוק פי ${f(rr,1)} מהסטופ`:'היעד קרוב יותר מהסטופ'];
-  const NH=20,ht=histTP(c,dir,rk/P,Math.abs(t1-P)/P,NH),be=1/(1+rr);
   const evTone=!ht?['','--','אין מספיק היסטוריה']:(ht.lo>0?['up','חיובית','גם הקצה הנמוך של הטווח מעל 0']:(ht.hi<0?['dn','שלילית','גם הקצה הגבוה של הטווח מתחת ל-0']:['','לא ברורה','הטווח כולל את 0: ההיסטוריה לא מכריעה']));
   const head=dir>0?`<div class="msg" style="text-align:right;margin-bottom:10px;color:var(--g)">▲ כיוון: קנייה (ציון ${N(sg(sc)+f(sc*100,0))})</div>`:`<div class="msg" style="text-align:right;margin-bottom:10px;color:var(--r)">▼ כיוון: מכירה (ציון ${N(f(sc*100,0))}). אם אתה מחזיק: שקול יציאה. מכירה בחסר (short) רק אם אתה יודע מה אתה עושה.</div>`;
   return head0+head+`<div class="kgrid">
@@ -1595,14 +1669,14 @@ function planHTML(c){
    <div class="kt"><span>יעד 1</span><b class="up">${D(t1)}</b><i>${pct((t1/P-1)*100)} · ${tl?'הרמה הראשונה בדרך: '+tl[0]:'אין רמה בדרך: פי 2 מהסיכון'}</i></div>
    <div class="kt"><span>יעד 2</span><b class="up">${D(t2)}</b><i>${pct((t2/P-1)*100)} · ${t2l?t2l[0]:'אין רמה בדרך, לפי יחס'}</i></div>
    <div class="kt"><span>סיכון : סיכוי</span><b class="${rrTone[0]}"><bdi dir="ltr">1 : ${f(rr,1)}</bdi></b><i>${rrTone[1]} · כדי להרוויח צריך שהיעד יגיע ראשון ביותר מ-${N(f(be*100,0)+'%')} מהפעמים</i></div>
-   <div class="kt"><span>בעבר: היעד הגיע לפני הסטופ</span><b class="${ht&&ht.p>be?'up':(ht?'dn':'')}">${ht?N(f(ht.p*100,0)+'%'):'--'}</b><i>${ht?`הסטופ קודם ${N(f(ht.pl*100,0)+'%')} · אף אחד תוך ${NH} ימים ${N(f(ht.pn*100,0)+'%')}`:''}</i></div>
+   <div class="kt"><span>בעבר: היעד הגיע לפני הסטופ</span><b class="${ht&&ht.pw!=null?(ht.pw>be?'up':'dn'):''}">${ht&&ht.pw!=null?N(f(ht.pw*100,0)+'%'):'--'}</b><i>${ht?`מתוך העסקאות שהגיעו לאחד מהשניים · ב-${N(f(ht.pn*100,0)+'%')} אף אחד לא נגע תוך ${NH} ימים`:'פחות מ-10 חלונות בלתי-תלויים: אין מספיק היסטוריה'}</i></div>
    <div class="kt"><span>תוחלת לפי ההיסטוריה</span><b class="${evTone[0]}">${ht?N(sg(ht.ev)+f(ht.ev,2)+'R'):'--'}</b><i>${evTone[1]}${ht?` · טווח ${N(sg(ht.lo)+f(ht.lo,2))} עד ${N(sg(ht.hi)+f(ht.hi,2))}R · ${evTone[2]}`:''}</i></div>
    <div class="kt"><span>כמה מניות</span><b>${N(sh.toLocaleString())}</b><i>${N('$'+Math.round(pos).toLocaleString())} = ${N(f(pos/acct*100,0)+'%')} מהתיק</i></div>
    <div class="kt"><span>הפסד מקסימלי בסטופ</span><b class="dn">${N('$'+Math.round(loss).toLocaleString())}</b><i>${N(f(risk,2)+'%')} מהתיק</i></div>
    <div class="kt"><span>הגדרות</span><i style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">תיק $<input id="pacct" type="number" inputmode="decimal" value="${acct}" style="width:90px;font-size:16px;padding:4px 6px;text-transform:none" onchange="setPlan()"> סיכון %<input id="prisk" type="number" inputmode="decimal" step="0.25" value="${risk}" style="width:64px;font-size:16px;padding:4px 6px" onchange="setPlan()"></i></div></div>
    ${rr<1.2&&dir*(E-stop)>0&&dir*(P-E)>0?`<div class="msg" style="text-align:right;margin-top:10px">כניסה טובה יותר לפי הספר: ${dir>0?'לחכות לירידה ל':'לחכות לעלייה ל'}<b>${D(E)}</b> (${pct((E/P-1)*100)}). שם, עם אותו סטופ ויעד, היחס הוא 1:2.</div>`:''}
    ${c.lean.earn_soon?'<div class="earnw" style="margin-top:10px">⚠ דוח רבעוני צפוי בשבוע הקרוב: המחיר יכול לקפוץ מעבר לסטופ. לשקול להקטין כמות או לחכות לאחרי הדוח.</div>':''}
-   <div class="caution" style="margin-top:10px">איך זה מחושב: הסטופ מעבר לתמיכה הקרובה (או ההתנגדות, במכירה) עם מרווח של חצי ATR, ובין 1 ל-4 ATR מהמחיר. יעד 1 הוא המכשול הראשון בכיוון העסקה (שם המחיר עלול להיעצר), ויעד 2 הרמה שאחריו. אם המכשול קרוב מהסטופ, העסקה לא כדאית לפי הספר. כמות המניות נקבעת כך שאם הסטופ נפגע תפסיד בדיוק את אחוז הסיכון שבחרת. מקובל 0.5%-2%.<br>"בעבר" ו"תוחלת": אותה עסקה (אותו מרחק באחוזים לסטופ וליעד) נבדקה על כל יום ב-${N(c.c.length)} ימי המסחר האחרונים של ${S.sym}, עד ${NH} ימי מסחר. R = הסיכון שלך: <bdi dir="ltr">+1R</bdi> = הרווחת סכום שווה להפסד בסטופ. יום שבו נגעו גם בסטופ וגם ביעד נספר כסטופ. זו בדיקה על כל הימים, לא רק על ימים עם ציון דומה, והיא כוללת את המגמה של המניה בתקופה הזו, שלא בהכרח תימשך.</div>`;
+   <div class="caution" style="margin-top:10px">איך זה מחושב: הסטופ מעבר לתמיכה הקרובה (או ההתנגדות, במכירה) עם מרווח של חצי ATR, ובין 1 ל-4 ATR מהמחיר. יעד 1 הוא המכשול הראשון בכיוון העסקה (שם המחיר עלול להיעצר), ויעד 2 הרמה שאחריו. אם המכשול קרוב מהסטופ, העסקה לא כדאית לפי הספר. כמות המניות נקבעת כך שאם הסטופ נפגע תפסיד בדיוק את אחוז הסיכון שבחרת. מקובל 0.5%-2%.<br>"בעבר" ו"תוחלת": אותה עסקה (אותו מרחק באחוזים לסטופ וליעד) נבדקה על כל יום ב-${N((c.hx||c).c.length)} ימי המסחר האחרונים של ${S.sym}, עד ${NH} ימי מסחר. R = הסיכון שלך: <bdi dir="ltr">+1R</bdi> = הרווחת סכום שווה להפסד בסטופ. יום שבו נגעו גם בסטופ וגם ביעד נספר כסטופ, ופתיחה בפער מעבר לסטופ נספרת במחיר הפתיחה (הפסד גדול מ-1R). זו בדיקה על כל הימים, לא רק על ימים עם ציון דומה, והיא כוללת את המגמה של המניה בתקופה הזו, שלא בהכרח תימשך.</div>`;
 }
 function setPlan(){try{const a=+$('pacct').value,r=+$('prisk').value;if(a>0)localStorage.pacct=a;if(r>0&&r<=10)localStorage.prisk=r}catch(e){}if(PC)$('plan').innerHTML=planHTML(PC)}
 
@@ -1622,6 +1696,13 @@ function spHTML(sp){
      <div class="kt"><span>אף אחד מהשניים</span><b>${pc(t.p_neither)}</b><i>${N(f(t.n_eff,0))} חלונות בלתי-תלויים</i></div>
      <div class="kt"><span>בדיקה בסימולציה</span><b>${s?pc(s.p_up_first):'--'}</b><i>יעד קודם · בלי סחף עבר</i></div></div>`:''}
    <div class="caution" style="margin-top:10px">${st?`מצב נוכחי: ${st.name}. זה תיאור בלבד, לא הוכח שהוא משנה את ההסתברות. `:''}טווח הביטחון הרחב הוא חלק מהתשובה: ההיסטוריה של מניה אחת קצרה, והסיכוי האמיתי קרוב ל-50% עד 54%. שימושי בעיקר כדי לדעת מה התנודה הסבירה ומה הסיכוי להגיע ליעד לפני הסטופ. לא ייעוץ השקעות.</div></section>`;
+}
+function planLine(c){
+  let q;try{q=planCalc(c)}catch(e){return ''}
+  const D=x=>N('$'+f(x,2)),go=`<a href="#plan" onclick="event.preventDefault();const p=$('plan');p.classList.remove('col');p.scrollIntoView({behavior:'smooth'})">לתוכנית המלאה</a>`;
+  if(q.dir==0){const u=q.above[0],d=q.below[0];return `<div class="pline"><b>אין כניסה עכשיו.</b> ${u?`קנייה רק מעל ${D(u[1])}`:''}${u&&d?' · ':''}${d?`אזהרה מתחת ל-${D(d[1])}`:''} · ${go}</div>`}
+  const ev=!q.ht?'':(q.ht.lo>0?'<span class="up">חיובית</span>':(q.ht.hi<0?'<span class="dn">שלילית</span>':'לא ברורה'));
+  return `<div class="pline"><b>${q.dir>0?'קנייה':'מכירה'} לפי הספר:</b> כניסה ${D(q.P)} · סטופ <span class="dn">${D(q.stop)}</span> · יעד <span class="up">${D(q.t1)}</span>${ev?` · תוחלת בעבר: ${ev}`:''} · ${go}</div>`;
 }
 function renderSum(a,b,c){
   const base=a.stats.base_rate,up=a.now?a.now.up:null,tilt=up==null?0:up-base;
@@ -1651,6 +1732,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
     ${earnSoon?`<div class="earnw">⚠ דוח רבעוני משוער בעוד ${N(nw.days_to)} ימי מסחר (${N(nw.next_earn)}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
     <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון משוקלל ${N(sg(score)+f(score*100,0))} מתוך ±100 <span class="pst">לפי הספר · לא הוכח סטטיסטית</span> · לא ייעוץ השקעות</div>
     ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של ${S.sym}: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(טווח ביטחון ${N(f(bp.ci[0]*100,0)+'%')}–${N(f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
+    ${planLine(c)}
     ${best&&best.s>=0.25?`<div class="up" style="margin-bottom:4px">▲ הנקודה החזקה ביותר: <b>${best.n}</b> (${N(best.v)})</div>`:''}${worst&&worst.s<=-0.25?`<div class="dn">▼ הנקודה החלשה ביותר: <b>${worst.n}</b> (${N(worst.v)})</div>`:''}</div>
    <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div>${bp?`<div class="big2">${N(f(bp.p_final*100,0)+'%')}</div><div class="mut">לפי ההיסטוריה של המניה · טווח ${N(f(bp.ci[0]*100,0))}–${N(f(bp.ci[1]*100,0)+'%')}</div><div class="mut" style="font-size:12px;margin-top:4px">מודל ניסיוני: ${up==null?'--':N(f(up)+'%')} (לא עבר בדיקה)</div>`:`<div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div>`}</div>
    <div class="card tile" style="grid-area:q"><div class="eyebrow">סיכוי לעלייה בעוד 12 חודשים</div><div class="big2">${f12?N(f12.up+'%'):'--'}</div><div class="mut">תדירות בעבר של המניה${mb!=null?` · השוק ${N(mb+'%')}`:''}</div></div>
@@ -1713,7 +1795,7 @@ const vpPlug={id:'vpov',afterDatasetsDraw(ch){
   if(!SC.vp||!VP||!VP.levels||(VP.symbol&&VP.symbol!=S.sym))return;
   const y=ch.scales.y,{left,right,top,bottom}=ch.chartArea,g=ch.ctx,n=VP.levels.length,tot=VP.levels.map((_,i)=>VP.buy[i]+VP.sell[i]),mx=Math.max(...tot);
   if(!(mx>0))return;
-  const step=n>1?Math.abs(VP.levels[1]-VP.levels[0]):1,W=(right-left)*0.22,[va,vb]=VP.va||[-1,-1];
+  const step=n>0&&VP.hi>VP.lo?(VP.hi-VP.lo)/n:1,W=(right-left)*0.22,[va,vb]=VP.va||[-1,-1];
   g.save();
   for(let i=0;i<n;i++){
     const y1=y.getPixelForValue(VP.levels[i]+step/2),y2=y.getPixelForValue(VP.levels[i]-step/2);
@@ -1780,7 +1862,7 @@ function renderProfile(p){
     <div class="caution">איך לקרוא: כל פס הוא כמות המסחר בטווח מחירים (ירוק = קונים, אדום = מוכרים). הפס הארוך ביותר הוא ה-POC, אזור הערך מסומן בצבע חזק. הדלתא היא קירוב: נפח כל יום מחולק לקונים ולמוכרים לפי מיקום הסגירה בטווח היום, כי אין לנו נתוני עסקאות אמיתיים בחינם.${p.est?' נפח הימים האחרונים מוערך יחסית לנפח הרגיל.':''} בבדיקות לא נמצא עדיין שפרופיל נפח מנבא מחירים, זה כלי תיאורי.</div></div></div>`;
   if(window.vpChart)window.vpChart.destroy();
   const L=[...p.levels].reverse(),B=[...p.buy].reverse(),Sl=[...p.sell].reverse(),n=L.length,[a,b]=p.va,inVA=i=>{const k=n-1-i;return k>=a&&k<=b};
-  const pocI=L.indexOf(p.poc),lastI=L.reduce((m,x,i)=>Math.abs(x-p.last)<Math.abs(L[m]-p.last)?i:m,0);
+  const pocI=p.poc_i!=null?n-1-p.poc_i:L.indexOf(p.poc),lastI=L.reduce((m,x,i)=>Math.abs(x-p.last)<Math.abs(L[m]-p.last)?i:m,0);
   const lastLine={id:'lastp',afterDatasetsDraw(ch){const y=ch.scales.y.getPixelForValue(lastI),{left,right}=ch.chartArea,g=ch.ctx;g.save();g.strokeStyle='#f5b942';g.setLineDash([5,4]);g.beginPath();g.moveTo(left,y);g.lineTo(right,y);g.stroke();g.fillStyle='#f5b942';g.font='11px Segoe UI';g.textAlign='right';g.fillText('מחיר אחרון $'+f(p.last,2),right-4,y-4);g.restore()}};
   window.vpChart=new Chart($('vpc'),{type:'bar',plugins:[lastLine],data:{labels:L.map(x=>'$'+f(x,2)),datasets:[
    {label:'קונים (קירוב)',data:B,backgroundColor:L.map((_,i)=>inVA(i)?'rgba(52,211,122,.85)':'rgba(52,211,122,.4)'),borderColor:L.map((_,i)=>i==pocI?'#fff':'transparent'),borderWidth:L.map((_,i)=>i==pocI?1.5:0)},

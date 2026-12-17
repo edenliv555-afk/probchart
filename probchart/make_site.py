@@ -41,6 +41,8 @@ function sliceSum(d,days){
   const c=d.c,n=c.dates.length,last=new Date(c.dates[n-1]),from=new Date(last-days*864e5);
   let i0=c.dates.findIndex(x=>new Date(x)>=from);if(i0<0)i0=0;
   const cc={};for(const k in c)cc[k]=Array.isArray(c[k])&&c[k].length===n?c[k].slice(i0):c[k];
+  cc.hx={o:c.o,h:c.h,l:c.l,c:c.c};  // full history: the plan's history check must not depend on the chart range
+  if(cc.spy&&cc.c){const k0=cc.spy.findIndex((v,i)=>v!=null&&cc.c[i]!=null);if(k0>=0){const k=cc.c[k0]/cc.spy[k0];cc.spy=cc.spy.map(v=>v==null?null:Math.round(v*k*100)/100)}}
   return {a:d.a,b:d.b,c:cc,nw:d.nw,lean:d.lean,sp:d.sp};
 }
 function vprofJS(d,start,end){
@@ -56,11 +58,11 @@ function vprofJS(d,start,end){
     for(const k of ks){buy[k]+=w*(1+clv)/2;sell[k]+=w*(1-clv)/2}run+=vol*clv}
   const tot=buy.map((b,k)=>b+sell[k]),T=tot.reduce((a,b)=>a+b,0);let poc=tot.indexOf(Math.max(...tot)),a=poc,b=poc,acc=tot[poc];
   while(acc<0.7*T&&(a>0||b<B-1)){const up=b<B-1?tot[b+1]:-1,dn=a>0?tot[a-1]:-1;if(up>=dn){b++;acc+=tot[b]}else{a--;acc+=tot[a]}}
-  const lastI=idx[idx.length-1],last=c.c[lastI],r2=x=>Math.round(x*100)/100;
+  const lastI=idx[idx.length-1],last=c.c[lastI],r2=x=>Math.round(x*100)/100,r4=x=>Math.round(x*1e4)/1e4;
   const pos=last>edges[b+1]?'מעל אזור הערך':(last<edges[a]?'מתחת לאזור הערך':'בתוך אזור הערך');
   const delta=buy.reduce((s,x)=>s+x,0)-sell.reduce((s,x)=>s+x,0);
-  return {symbol:S.sym,start:c.dates[idx[0]],end:c.dates[lastI],n:idx.length,levels:mid.map(r2),buy:buy.map(x=>Math.round(x/1e3)/1e3),sell:sell.map(x=>Math.round(x/1e3)/1e3),
-    poc:r2(mid[poc]),vah:r2(edges[b+1]),val:r2(edges[a]),va:[a,b],last:r2(last),pos,dist_poc:Math.round((last/mid[poc]-1)*1000)/10,
+  return {symbol:S.sym,start:c.dates[idx[0]],end:c.dates[lastI],n:idx.length,levels:mid.map(r4),buy:buy.map(x=>Math.round(x/1e3)/1e3),sell:sell.map(x=>Math.round(x/1e3)/1e3),
+    poc:r4(mid[poc]),poc_i:poc,vah:r4(edges[b+1]),val:r4(edges[a]),va:[a,b],last:r2(last),pos,dist_poc:Math.round((last/mid[poc]-1)*1000)/10,
     delta_ratio:T?Math.round(delta/T*1000)/10:0,cum_delta:Math.round(run/1e4)/100,ret:Math.round((last/c.c[idx[0]]-1)*1000)/10,hi:r2(hi),lo:r2(lo),est:false};
 }
 function showStale(){try{
