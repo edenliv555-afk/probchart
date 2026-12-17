@@ -75,3 +75,24 @@ def test_resolver_appends_corrections_only_for_finished_sessions(A, tmp_path, mo
     assert abs(float(v[v["h"] == 1]["ret"].iloc[0]) - 0.01) < 1e-9
     A.lean_resolve()  # idempotent
     assert len(pd.read_csv(tmp_path / "lean_outcomes.csv")) == 1 + len(A.LEAN_H)
+
+
+def test_completeness_is_judged_at_download_time(A):
+    """A bar downloaded at 15:25 ET stays unfinished even if the resolver runs after 16:30 (slow cloud run)."""
+    ny = A.NY
+    bar = pd.Timestamp("2026-12-17")
+    assert not A._session_over(bar, datetime(2026, 12, 17, 15, 25, tzinfo=ny))
+    assert A._session_over(bar, datetime(2026, 12, 17, 16, 31, tzinfo=ny))
+    assert A._session_over(bar, datetime(2026, 12, 18, 9, 0, tzinfo=ny))
+
+
+def test_early_close_days(A):
+    from datetime import date
+    ny = A.NY
+    assert A._close_min(date(2026, 11, 27)) == 13 * 60  # day after Thanksgiving
+    assert A._close_min(date(2026, 11, 26)) == 16 * 60
+    assert A._close_min(date(2026, 12, 24)) == 13 * 60
+    assert A._close_min(date(2025, 7, 3)) == 13 * 60
+    assert not A._in_session(datetime(2026, 12, 24, 14, 0, tzinfo=ny))
+    assert A._news_cutoff(datetime(2026, 12, 24, 14, 0, tzinfo=ny)).hour == 13
+    assert A._session_over(pd.Timestamp("2026-12-24"), datetime(2026, 12, 24, 13, 31, tzinfo=ny))

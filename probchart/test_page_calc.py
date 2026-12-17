@@ -31,6 +31,9 @@ def _fn(page, name):
                 continue
             if ch == q:
                 q = None
+        elif ch == "/" and page[k + 1] == "/":  # a // comment may contain apostrophes
+            k = page.index("\n", k)
+            continue
         elif ch in "'\"":
             q = ch
         elif ch == "{":

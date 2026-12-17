@@ -195,23 +195,38 @@ def get_hist(sym, max_age=900):
         df = alpaca_bars(sym, os.getenv("HIST_START", "2021-08-25"))  # cloud: no Sharadar files, longer Alpaca SIP history
     if df is None or df.empty:
         raise ValueError(f"אין נתונים עבור {sym}")
+    df.attrs["fetched"] = datetime.now(NY)  # bars can only be complete up to this moment (SIP: 16 min earlier)
     _hist_cache[sym] = (now, df)
     return df
 
 
+def _close_min(d):
+    """Minutes after midnight (New York) of the regular close on date d: 13:00 on the NYSE early-close days
+    (day after Thanksgiving, Dec 24, Jul 3 when they are trading days), else 16:00. Full holidays are not modelled:
+    then there is no new bar either."""
+    if d.month == 11 and d.weekday() == 4 and 22 <= d.day - 1 <= 28:  # Friday after the 4th Thursday
+        return 13 * 60
+    if (d.month, d.day) == (12, 24) and d.weekday() < 4:
+        return 13 * 60
+    if (d.month, d.day) == (7, 3) and d.weekday() < 4:
+        return 13 * 60
+    return 16 * 60
+
+
 def _in_session(now=None):
-    """Regular US session (weekday 9:30-16:00 New York). Holidays are not modelled: then there is no new bar either."""
+    """Regular US session (weekday 9:30 to the close, New York)."""
     now = now or datetime.now(NY)
     m = now.hour * 60 + now.minute
-    return now.weekday() < 5 and 9 * 60 + 30 <= m < 16 * 60
+    return now.weekday() < 5 and 9 * 60 + 30 <= m < _close_min(now.date())
 
 
 def _news_cutoff(now=None):
     """Headlines after this time are ignored for the tone score: after 16:00 ET on a weekday it is that day's close,
     so the score logged after the close (and measured from that close) never uses after-hours news."""
     now = now or datetime.now(NY)
-    if now.weekday() < 5 and now.hour >= 16:
-        return now.replace(hour=16, minute=0, second=0, microsecond=0)
+    cm = _close_min(now.date())
+    if now.weekday() < 5 and now.hour * 60 + now.minute >= cm:
+        return now.replace(hour=cm // 60, minute=cm % 60, second=0, microsecond=0)
     return now
 
 
@@ -865,10 +880,14 @@ def chart_data(sym, days):
         vs = v[seg]
         if len(vs) > 5:
             rv[seg] = vs / vs.rolling(20, min_periods=5).mean().shift(1)
-    _now = datetime.now(NY)
-    if _in_session(_now) and df.index[-1].date() == _now.date():  # part of the day traded so far -> project to a full day
-        frac = max(0.1, ((_now.hour * 60 + _now.minute) - (9 * 60 + 30)) / 390)
-        rv.iloc[-1] = rv.iloc[-1] / frac
+    _asof = df.attrs.get("fetched") or datetime.now(NY)
+    if df.attrs.get("feed", "sip") == "sip":
+        _asof = _asof - pd.Timedelta(minutes=16)  # free SIP data ends 15+ min before the request
+    _cm = _close_min(_asof.date())
+    _el = min(_asof.hour * 60 + _asof.minute, _cm) - (9 * 60 + 30)
+    if df.index[-1].date() == _asof.date() and _asof.weekday() < 5 and _el < _cm - 9 * 60 - 30:
+        # the last bar is today's, still in progress: project its volume to a full day (not shown in the first 15 minutes)
+        rv.iloc[-1] = rv.iloc[-1] / (_el / (_cm - 9 * 60 - 30)) if _el >= 15 else np.nan
     sel = df.index >= df.index[-1] - pd.Timedelta(days=days)
     ser = lambda x, nd=3: [None if (x_ is None or np.isnan(x_)) else round(float(x_), nd) for x_ in x[sel]]
     spy_al = spy.reindex(df.index).ffill()
@@ -1137,6 +1156,7 @@ def lean_from(a, b, c, nw):
     earn_soon = bool(nw and nw.get("days_to") is not None and 0 <= nw["days_to"] <= 7)
     if earn_soon:
         score *= 0.7
+    score = round(score, 4)  # the published value; the label must come from the same number
     line = ("נטייה חזקה לקנייה" if score >= 0.45 else "נטייה לקנייה" if score >= 0.2 else "נטייה חזקה למכירה" if score <= -0.45
             else "נטייה למכירה" if score <= -0.2 else "ניטרלי: להחזיק / לחכות")
     return {"sig": sig, "score": round(score, 4), "line": line, "earn_soon": earn_soon}
@@ -1223,12 +1243,12 @@ def _lean_preds():
     return d[[c for c in ["date", "sym", "price", "score", "line", "earn_soon", "sig"] if c in d.columns]]
 
 
-def _session_over(ts):
-    """True if the daily bar dated ts is a finished session (its date is before today in New York, or it is after 16:30 ET)."""
-    from zoneinfo import ZoneInfo
-    now = datetime.now(ZoneInfo("America/New_York"))
+def _session_over(ts, asof=None):
+    """True if the daily bar dated ts was a finished session when the data was downloaded (asof, New York time):
+    its date is before that day, or the download was at least 30 min after that day's close."""
+    asof = asof or datetime.now(NY)
     d = pd.Timestamp(ts).date()
-    return d < now.date() or (d == now.date() and now.hour * 60 + now.minute >= 16 * 60 + 30)
+    return d < asof.date() or (d == asof.date() and asof.hour * 60 + asof.minute >= _close_min(d) + 30)
 
 
 def _outcomes_raw():
@@ -1262,22 +1282,25 @@ def lean_resolve():
         return
     of = LIVE_DIR / "lean_outcomes.csv"
     done = set(zip(*[lean_outcomes()[k] for k in ("date", "sym", "h")])) if of.exists() else set()
-    spy = get_hist("SPY", max_age=3600)["Close"]
+    sdf = get_hist("SPY", max_age=3600)
+    spy, s_at = sdf["Close"], sdf.attrs.get("fetched")
     new = []
     for (d, s_) in pr[["date", "sym"]].drop_duplicates().itertuples(index=False):
         need = [h for h in LEAN_H if (str(d), s_, int(h)) not in done]
         if not need:
             continue
         try:
-            c = get_hist(s_, max_age=3600)["Close"]
+            cdf = get_hist(s_, max_age=3600)
         except Exception:
             continue
+        c, c_at = cdf["Close"], cdf.attrs.get("fetched")
+        at = min([x for x in (s_at, c_at) if x is not None], default=None)  # the older download decides
         t = pd.Timestamp(d)
         if t not in c.index or t not in spy.index:
             continue
         i, j = c.index.get_loc(t), spy.index.get_loc(t)
         for h in need:
-            if i + h < len(c) and j + h < len(spy) and c.index[i + h] == spy.index[j + h] and _session_over(c.index[i + h]):
+            if i + h < len(c) and j + h < len(spy) and c.index[i + h] == spy.index[j + h] and _session_over(c.index[i + h], at):
                 r_ = float(c.iloc[i + h] / c.iloc[i] - 1)
                 m_ = float(spy.iloc[j + h] / spy.iloc[j] - 1)
                 new.append({"date": d, "sym": s_, "h": h, "ret": round(r_, 5), "spy_ret": round(m_, 5), "up": int(r_ > 0)})
@@ -1622,7 +1645,7 @@ async function loadLean(){
   const hs=Object.keys(r.by_h||{});
   if(!hs.length)html+=`<section class="card sec"><div class="msg">עדיין אין תוצאות. התוצאה הראשונה תופיע יום מסחר אחד אחרי הרישום הראשון, ותוצאות של 5 ו-10 ימים אחרי שבוע ושבועיים. כדי שהמספרים יהיו משמעותיים צריך לפחות חודש-חודשיים.</div></section>`;
   for(const h of hs){const x=r.by_h[h];
-    html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.${x.unresolved>0?` ${N(x.unresolved)} תחזיות הבשילו אבל לא נבדקו (חסר יום מסחר בנתונים של המניה), והן לא בחישוב.`:''} התשואה היא שינוי מחיר בלבד, בלי דיבידנדים.</p>
+    html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.${x.unresolved>0?` ${N(x.unresolved)} תחזיות הבשילו אבל לא נבדקו (חסר יום מסחר בנתונים של המניה), והן לא בחישוב.`:''} מ-17.12.2026 התשואה כוללת דיבידנדים (מחירים מתואמים); לפני כן רק שינוי מחיר.</p>
      <table><tr><th>הציון באותו יום</th><th>כמה פעמים</th><th>% שעלו</th><th>תשואה ממוצעת</th><th>מול SPY</th></tr>
      ${x.rows.map(y=>`<tr><td class="${col(y.line)}"><b>${y.line}</b></td><td>${N(y.n)}</td><td>${N(y.up+'%')}</td><td class="${y.ret>=0?'up':'dn'}">${N(sg(y.ret)+f(y.ret,2)+'%')}</td><td class="${y.ex>=0?'up':'dn'}">${N(sg(y.ex)+f(y.ex,2)+'%')}</td></tr>`).join('')}</table>
      <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות למעלה בעמודות "% שעלו" ו"מול SPY", ו"נטייה חזקה למכירה" למטה, באופן עקבי לאורך זמן. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים; 0 = אין קשר, מעל 0.03 לאורך זמן = טוב).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`;
@@ -1647,7 +1670,7 @@ function mobileEnhance(c){
     let hd=h;while(hd.parentElement&&hd.parentElement!==sec)hd=hd.parentElement;
     hd.classList.add('shd');
     const key=h.textContent.replace(S.sym,'').replace(/^[:\s]+/,'').slice(0,22);
-    const col=key in st?st[key]:COLDEF.some(k=>key.startsWith(k));
+    const col=key in st?st[key]:COLDEF.some(k=>key.startsWith(k.slice(0,22)));
     sec.classList.toggle('col',col);
     h.onclick=e=>{e.stopPropagation();const now=!sec.classList.contains('col');sec.classList.toggle('col',now);st[key]=now;try{localStorage.colst=JSON.stringify(st)}catch(_){}
       if(!now)window.dispatchEvent(new Event('resize'))};
@@ -1694,7 +1717,7 @@ function planCalc(c){
   let rk=Math.abs(P-stop);
   if(rk<A){stop=P-dir*A;rk=A;why='מינימום 1 ATR, כדי שתנודה רגילה לא תפיל';}
   if(rk>4*A){stop=P-dir*2.5*A;rk=2.5*A;why='הרמה רחוקה מדי, הוגבל ל-2.5 ATR';}
-  const fl=x=>dir<0?Math.max(x,0.05*P):x;  // a short target can't be at or below $0
+  const fl=x=>dir<0?Math.max(x,0.05*P):x;  // a short target cannot be at or below $0
   const side=dir>0?above:below,tl=side[0],t1=tl?tl[1]:fl(P+dir*2*rk),t2l=side.find(x=>dir*(x[1]-t1)>0.5*A);
   const t2=t2l?t2l[1]:fl(P+dir*Math.max(3*rk,Math.abs(t1-P)*1.5)),rr=Math.abs(t1-P)/rk;
   const E=(t1+2*stop)/3,NH=20,ht=histTP(c,dir,rk/P,Math.abs(t1-P)/P,NH),be=1/(1+rr);
@@ -1785,7 +1808,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
    <div class="card verdict lv-${lv}" style="grid-area:v"><div class="eyebrow">לפי הנתונים, ברגע הזה</div>
     <div class="t"><span class="badge">${lv=='up'?'▲':(lv=='down'?'▼':'⚖')}</span>${line}</div>
     ${mt?`<div class="mtf"><span class="${mt.weekly>=0.6?'up':(mt.weekly<=-0.6?'dn':'mut')}">שבועי ${mt.weekly>=0.6?'▲':(mt.weekly<=-0.6?'▼':'◆')}</span><span class="${mt.daily>=0.6?'up':(mt.daily<=-0.6?'dn':'mut')}">יומי ${mt.daily>=0.6?'▲':(mt.daily<=-0.6?'▼':'◆')}</span><em>${mt.align}</em></div>`:''}
-    ${earnSoon?`<div class="earnw">⚠ דוח רבעוני ${nw.earn_src=='finnhub'?'':'משוער '}בעוד ${N(nw.days_to)} ימי מסחר (${N(nw.next_earn)}${nw.earn_src=='finnhub'?', לפי לוח הדוחות של Finnhub':', הערכה'}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
+    ${earnSoon?`<div class="earnw">⚠ דוח רבעוני ${nw.earn_src=='finnhub'?'':'משוער '}${nw.days_to==0?'היום':(nw.days_to==1?'מחר':'בעוד '+N(nw.days_to)+' ימי מסחר')} (${N(nw.next_earn)}${nw.earn_src=='finnhub'?', לפי לוח הדוחות של Finnhub':', הערכה'}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
     <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון משוקלל ${N(sg(score)+f(score*100,0))} מתוך ±100 <span class="pst">לפי הספר · לא הוכח סטטיסטית</span> · לא ייעוץ השקעות</div>
     ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של <bdi>${S.sym}</bdi>: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(טווח ביטחון ${N(f(bp.ci[0]*100,0)+'%')}–${N(f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
     ${planLine(c)}
