@@ -1536,9 +1536,6 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  .top{position:static;padding:8px 12px}
  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}
  .tabs button{flex:none;white-space:nowrap;padding:10px 14px}
- .shd{cursor:pointer;-webkit-tap-highlight-color:transparent}
- .shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
- .col{padding-bottom:12px}.col>*:not(.shd){display:none!important}.col .shd h2::after{content:' ◂ הקש לפתיחה';font-weight:400}
  .two{grid-template-columns:minmax(0,1fr)!important}
  #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(9,13,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
  #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1556,6 +1553,10 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 }
 .pst{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);margin-inline-start:4px;white-space:nowrap}.pst.ok{color:var(--g);border-color:rgba(52,211,122,.35)}.bprob{margin:-4px 0 10px;font-size:14px;line-height:1.6}
 .pline{margin:2px 0 12px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:rgba(255,255,255,.02);font-size:14px;line-height:1.7}.pline a{color:var(--b);white-space:nowrap}
+.shd{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
+.col{padding-bottom:12px}.col>*:not(.shd){display:none!important}.col .shd h2::after{content:' ◂ לחץ לפתיחה';font-weight:400}
+.shd h2:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}
 </style></head><body>
 <div class="top">
  <div class="brand">📡 מכ״ם הסתברות <span class="live"><i></i>חי</span><small>נייר בלבד · לא ייעוץ השקעות</small></div>
@@ -1663,7 +1664,7 @@ async function loadLean(){
 }
 const COLDEF=['סיכוי לעלייה לפי ההיסטוריה','תוכנית עסקה לפי הספר','המספרים המרכזיים','איך הציון הכולל מורכב','מה אומר הגרף','חדשות ודוחות','למה המספרים','פרופיל נפח','תבניות בגרף','מה אומרים הדוחות'];
 function mobileEnhance(c){
-  if(!matchMedia('(max-width:700px)').matches)return;
+  const phone=matchMedia('(max-width:700px)').matches;
   let st={};try{st=JSON.parse(localStorage.colst||'{}')}catch(e){}
   for(const sec of document.querySelectorAll('#app > section.sec, #app > section.two > .card')){
     const h=sec.querySelector('h2');if(!h)continue;
@@ -1672,9 +1673,11 @@ function mobileEnhance(c){
     const key=h.textContent.replace(S.sym,'').replace(/^[:\s]+/,'').slice(0,22);
     const col=key in st?st[key]:COLDEF.some(k=>key.startsWith(k.slice(0,22)));
     sec.classList.toggle('col',col);
+    h.tabIndex=0;h.setAttribute('role','button');h.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();h.click()}};
     h.onclick=e=>{e.stopPropagation();const now=!sec.classList.contains('col');sec.classList.toggle('col',now);st[key]=now;try{localStorage.colst=JSON.stringify(st)}catch(_){}
       if(!now)window.dispatchEvent(new Event('resize'))};
   }
+  if(!phone){const b=$('mbar');if(b)b.classList.remove('on');return}
   let bar=$('mbar');if(!bar){bar=document.createElement('div');bar.id='mbar';document.body.appendChild(bar)}
   const L=c&&c.lean;if(!L){bar.classList.remove('on');return}
   const cls=L.score>=0.2?'up':(L.score<=-0.2?'dn':'');
