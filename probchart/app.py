@@ -1538,7 +1538,7 @@ main{max-width:1340px;margin:0 auto;padding:16px 24px 50px}
 .card{background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--bd);border-radius:14px;padding:18px 20px}
 .eyebrow{font-size:11.5px;color:var(--mu);font-weight:700;letter-spacing:.6px;margin-bottom:8px}
 h2{font-size:16px;margin:0 0 4px;font-weight:700}.sub{font-size:13px;color:var(--mu);margin:0 0 12px;line-height:1.7}
-.hero{display:grid;grid-template-columns:1fr 1.55fr 1fr;gap:14px;margin-bottom:14px}.hero2{grid-template-columns:1.3fr 1fr}
+.hero{display:grid;grid-template-columns:1fr 1.55fr 1fr;gap:14px;margin-bottom:14px}.hero.hero-l{grid-template-columns:1.4fr 1fr}@media(max-width:700px){.hero.hero-l{grid-template-columns:minmax(0,1fr)}}.hero2{grid-template-columns:1.3fr 1fr}
 .gauge{text-align:center}.gauge svg{width:100%;max-width:290px}
 .pcts{display:flex;justify-content:center;gap:28px;margin-top:-6px}.pcts b{display:block;font-size:30px;line-height:1.1}.pcts span{font-size:12px;color:var(--mu)}
 .up{color:var(--g)}.dn{color:var(--r)}
@@ -1666,7 +1666,7 @@ async function load(){
   if(S.tab=='short'){r=await api(`/api/data?symbol=${encodeURIComponent(S.sym)}&h=${S.h}&days=${S.days}&tf=${S.tf}`);
     if(r.error){fail(r.error);return}renderShort(r);$('st').textContent='עודכן '+r.asof+' · מתרענן כל 30 שניות';timer=setTimeout(load,30000)}
   else{r=await api(`/api/long?symbol=${encodeURIComponent(S.sym)}`);
-    if(r.error){fail(r.error);return}renderLong(r);$('st').textContent='נתוני דוחות: SimFin · היסטוריה: Sharadar + Alpaca'}
+    if(r.error){fail(r.error);return}renderLong(r);$('st').textContent='תיאור של העבר, לא תחזית'}
 }
 let DC=[],SC={bb:true,spy:false,ma:true,vp:true},VP=null;
 async function loadSum(){
@@ -1699,13 +1699,17 @@ async function loadLean(){
   const cb=await api('/api/calib');
   const H={'1':'יום אחד','5':'5 ימים (שבוע)','10':'10 ימים (שבועיים)'};
   const col=k=>k.includes('קנייה')?'up':(k.includes('מכירה')?'dn':'');
-  const tc=r.today_counts||{};
+  const tc=r.today_counts||{},hs0=Object.keys(r.by_h||{}),hx=hs0.length?r.by_h[hs0.sort((a,b)=>b-a)[0]]:null;
+  const ans=!hx?'עוד אין תשובה. התוצאה הראשונה תופיע יום מסחר אחד אחרי הרישום, ותשובה אמינה צריכה בערך חודשיים.':
+    ((hx.ic_ind||0)<20?`מוקדם מדי לקבוע: יש ${N(hx.ic_ind||0)} ימים בלתי-תלויים מתוך 20 שצריך לפחות.`:
+    (hx.ic_t>=3&&hx.ic>0?'עד עכשיו הציון עובד: מניות עם ציון גבוה הצליחו יותר משאר המניות.':
+    (hx.ic_t<=-3?'עד עכשיו הציון הפוך: מניות עם ציון גבוה הצליחו פחות משאר המניות.':'עד עכשיו אין הוכחה שהציון עובד: התוצאות קרובות למה שהיה יוצא במקרה.')));
   let html=`<section class="card sec"><h2>האם הציון "נטייה לקנייה / למכירה" עובד בפועל?</h2>
+   <div class="pline" style="margin:0 0 10px"><b>התשובה כרגע:</b> ${ans}</div>
    <p class="sub">כל יום מסחר ב-16:20 (שעון ניו יורק) המערכת שומרת את הציון של כ-150 המניות, ואחרי יום, 5 ימים ו-10 ימים בודקת מה קרה בפועל. שום שורה לא נמחקת: טעות מתוקנת רק בשורה חדשה ובקובץ פסילה גלוי (16.12.2026 נפסל: הציון חושב עם מחיר מהמסחר שאחרי הסגירה). זה המבחן האמיתי, על עתיד שלא ראינו.</p>
    <div class="kgrid">${[['ימי מעקב',N(r.days||0)],['ציונים שנשמרו',N((r.n_pred||0).toLocaleString())],['התחלה',r.first?N(r.first):'מחר אחרי הסגירה'],['עדכון אחרון',r.last?N(r.last):'--']].map(([k,v])=>`<div class="kt"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
    ${r.last?`<div class="mut" style="margin-top:10px">חלוקת הציונים ביום האחרון: ${Object.entries(tc).map(([k,v])=>`<span class="${col(k)}">${k} ${N(v)}</span>`).join(' · ')}</div>`:''}</section>`;
   const hs=Object.keys(r.by_h||{});
-  if(!hs.length)html+=`<section class="card sec"><div class="msg">עדיין אין תוצאות. התוצאה הראשונה תופיע יום מסחר אחד אחרי הרישום הראשון, ותוצאות של 5 ו-10 ימים אחרי שבוע ושבועיים. כדי שהמספרים יהיו משמעותיים צריך לפחות חודש-חודשיים.</div></section>`;
   for(const h of hs){const x=r.by_h[h];
     html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.${x.unresolved>0?` ${N(x.unresolved)} תחזיות הבשילו אבל לא נבדקו (חסר יום מסחר בנתונים של המניה), והן לא בחישוב.`:''} מ-17.12.2026 התשואה כוללת דיבידנדים (מחירים מתואמים); לפני כן רק שינוי מחיר.</p>
      <table><tr><th>הציון באותו יום</th><th>כמה פעמים</th><th>% שעלו</th><th>תשואה ממוצעת</th><th>מעבר לשוק*</th></tr>
@@ -2143,7 +2147,7 @@ function renderLong(r){
      return `<div class="fi"><div class="r"><span>${i.k}</span><b>${val}</b></div><div class="pb"><i style="width:${p}%;background:${col}"></i></div><div class="d">${i.good=='val'?hint:N(hint)}</div></div>`}).join('')}</div></section>`
    :`<section class="card sec"><h2>דוחות כספיים</h2><p class="sub">${r.is_index?'לקרן סל או מדד אין דוחות כספיים. ההערכה מבוססת על ההיסטוריה שלו ועל שיעור הבסיס של השוק.':'לא נמצאו דוחות כספיים לסימול הזה.'}</p></section>`;
   $('app').innerHTML=`
-  <section class="hero" style="grid-template-columns:1.4fr 1fr">
+  <section class="hero hero-l">
    <div class="card verdict lv-${tone}"><div class="eyebrow">תמונת טווח ארוך (לא תחזית מדויקת)</div>
     <div class="t"><span class="badge">${tone=='up'?'▲':(tone=='none'?'⚖':'◆')}</span>${r.label}</div>
     <ul>${r.why.map(w=>`<li>${N(w)}</li>`).join('')}</ul></div>
@@ -2167,19 +2171,21 @@ function renderLong(r){
    <p class="note">לטווח ארוך מה שמניע מניה הוא העסק: ביקוש למוצר, תחרות, ניהול, מחיר. מניה כמו אנבידיה יכולה להיראות חזקה בגלל שהעסק צמח, וזה מה שמודד כרטיס הדוחות למעלה (צמיחה ומרווחים). הוא לא יודע מה יקרה בשנה הקרובה, ולא את מחיר המניה ביחס לעתיד. לכן אנחנו לא נותנים כאן "אחוז סיכוי" מדויק: עם חלון של 5 שנים אי אפשר לאמת מודל לטווח ארוך בצורה אמינה. מה שכן אפשר: להשוות לעבר של המניה, לשוק ולמניות דומות, ולהבין את הסיכון (טווח התוצאות).</p></section>`;
 }
 function about(){return `
- <section class="card sec"><h2>איך המערכת עובדת</h2>
-  <p class="note"><b>טווח קצר:</b> מודל סטטיסטי (רגרסיה לוגיסטית) שאומן על 150 מניות נזילות ובודק מה הייתה ההסתברות לעלייה בעוד 1/3/5/10 ימים, בהינתן מצב הגרף. כל תחזית נבדקת מול מה שקרה בפועל, על נתונים שהמודל לא ראה.<br>
-  <b>אלגוריתם מתאים-למניה:</b> לכל מניה נבחרים 3 הכללים (מתוך 53) שהיו הכי עקביים בעבר שלה. נבדק מחוץ למדגם.<br>
-  <b>טווח ארוך:</b> כרטיס תיאורי: היסטוריה של המניה, דוחות כספיים (SimFin), ומה קרה למניות דומות. לא מודל מכויל.</p></section>
- <section class="card sec"><h2>מה בדקנו ומה יצא (על נתוני TRAIN בלבד)</h2>
+ <section class="card sec"><h2>מה רואים במסך</h2>
+  <p class="note"><b>נטייה לקנייה / למכירה (הציון):</b> סיכום של סימנים מספרי הניתוח הטכני ומהדוחות הכספיים: מגמה, ממוצעים, מומנטום, נפח, חוזק מול הסקטור ועוד. זה "לפי הספר". עוד לא הוכח שהוא חוזה את העתיד.<br>
+  <b>סיכוי לעלייה לפי ההיסטוריה:</b> באיזה אחוז מהפעמים בעבר המניה הזאת עלתה בפרק זמן כזה, עם הטווח שבו האחוז האמיתי כנראה נמצא. זה לא תחזית חכמה: זו "שכיחות" מהעבר.<br>
+  <b>תוכנית עסקה לפי הספר:</b> מחיר כניסה, יציאה בהפסד ויציאה ברווח, לפי רמות בגרף ותנודתיות המניה. ליד זה: מה היה קורה אילו עשו את אותה תוכנית בעבר, בכל יום בשלוש השנים האחרונות.<br>
+  <b>טווח ארוך:</b> תיאור של העבר: תשואות לאורך שנים, דוחות כספיים, ומה קרה למניות דומות. לא תחזית.<br>
+  <b>מעקב חי:</b> כל ערב נשמר הציון של כל המניות, ואחרי יום, שבוע ושבועיים בודקים מה קרה בפועל. זה המבחן היחיד שאי אפשר "לכוון" מראש.</p></section>
+ <section class="card sec"><h2>מה בדקנו ומה יצא</h2>
+  <p class="sub">כל הבדיקות נעשו על נתוני עבר שהמודל לא ראה, וחלק מהנתונים שמור בצד ולא נגעו בו בכלל.</p>
   <table><tr><th>בדיקה</th><th>תוצאה</th></tr>
-  <tr><td>מודל כללי, 4 אופקים</td><td>AUC בין 0.48 ל-0.51: אין יתרון מוכח</td></tr>
-  <tr><td>הוספת הבלוקים שלך אחד אחד (H1, H4, H6, H8, H10, מצב שוק)</td><td>אף בלוק לא עבר את הרף. H6 (דחיסת תנודתיות) הכי קרוב ב-5 ו-10 ימים, 3 מתוך 5 תקופות</td></tr>
-  <tr><td>אלגוריתם מתאים-למניה (53 כללים)</td><td>AUC 0.508–0.516, הכיול גרוע יותר, רק 35%–42% מהמניות עם קשר חיובי: לא הוכח</td></tr>
-  <tr><td>האם מניה "צפויה" נשארת צפויה? (עקביות בין תקופות, בלי השפעת השוק)</td><td>רמז חלש: AUC כ-0.53 ב-5 ימים (p=0.035) וכ-0.56 ב-10 ימים (p=0.026), רבע עליון 0.562 מול תחתון 0.505. 16 בדיקות, חלון אחד, לא אושר</td></tr>
-  <tr><td>האם הרמז הופך לכסף? (קנייה של 10 המניות המובילות, עלויות כלולות, TRAIN בלבד)</td><td>לא. 5 ימים: טוב יותר רק מ-24% מהגרלות אקראיות (צריך 95%). 10 ימים: מ-9% בלבד. התשואה העודפת על השוק שלילית בשני המקרים. נבדק פעמיים בלבד (תקציב הבדיקות)</td></tr></table>
-  <p class="note" style="margin-top:10px">הדוחות המלאים: probchart/feature_report.md, adaptive_report.md, persistence_report.md, portfolio_report.md. הדוחות הראשונים (v1) נשמרו בנפרד כי נמצא בהם באג בבחירת המניות והוא תוקן.</p></section>
- <section class="card sec"><h2>הגבלות</h2><p class="note">חלון נתונים של 5 שנים ומשטר שוק אחד. רק מניות נזילות שקיימות היום (הטיית הישרדות). ללא עמלות והחלקה. תקופות TEST ו-HOLDOUT של הפרויקט לא משמשות לבחירת פיצ'רים. סביבת נייר בלבד: אין כאן פקודות מסחר ואין כאן ייעוץ השקעות.</p></section>`}
+  <tr><td>האם מצב הגרף (מגמה, נפח, תנודתיות, מצב השוק) עוזר לנחש אם מניה תעלה בימים הקרובים?</td><td>לא. בערך כמו הטלת מטבע, ולפעמים קצת גרוע מהאחוז ההיסטורי הפשוט של המניה</td></tr>
+  <tr><td>5 דרכים אחרות לחשב את "הסיכוי לעלייה"</td><td>אף אחת לא עקפה בבירור את האחוז ההיסטורי של המניה. לכן הוא זה שמוצג</td></tr>
+  <tr><td>כללים שנבחרים לכל מניה לפי העבר שלה</td><td>לא הוכח: עבד רק בפחות ממחצית המניות</td></tr>
+  <tr><td>קנייה של 10 המניות "המבטיחות" כל שבוע, עם עמלות</td><td>לא הרוויח יותר מבחירה אקראית ולא יותר מהשוק</td></tr></table>
+  <p class="note" style="margin-top:10px">המסקנה: המערכת טובה לתאר מצב ולתכנן עסקה עם יציאה ברורה, אבל עוד אין הוכחה שהיא יודעת לאן המניה תזוז. המעקב החי יגיד אם זה משתנה.</p></section>
+ <section class="card sec"><h2>הגבלות</h2><p class="note">רק כ-150 מניות נזילות שקיימות היום, כך שמניות שנכשלו ונמחקו לא נכללות. העבר הוא בעיקר השנים האחרונות. ההשוואה לעבר בתוכנית העסקה לא כוללת עמלות. זו סביבת נייר בלבד: אין כאן פקודות מסחר ואין כאן ייעוץ השקעות.</p></section>`}
 const cross={id:'cross',afterDatasetsDraw(c){const a=c.tooltip&&c.tooltip.getActiveElements();if(!a||!a.length)return;const x=a[0].element.x,{top,bottom}=c.chartArea,g=c.ctx;g.save();g.strokeStyle='rgba(255,255,255,.3)';g.setLineDash([4,4]);g.beginPath();g.moveTo(x,top);g.lineTo(x,bottom);g.stroke();g.restore()}};
 function sync(){return(e,els,chart)=>{const o=chart===pc?qc:pc;if(!o)return;if(els.length){const i=els[0].index;o.setActiveElements([{datasetIndex:0,index:i}]);o.tooltip.setActiveElements([{datasetIndex:0,index:i}],{x:els[0].element.x,y:0})}else{o.setActiveElements([]);o.tooltip.setActiveElements([],{x:0,y:0})}o.update('none')}}
 function draw(r){
