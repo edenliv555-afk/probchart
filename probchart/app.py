@@ -187,9 +187,10 @@ def get_hist(sym, max_age=900):
             scale = df["Close"].iloc[-1] / tail.loc[last, "Close"]
             feed = tail.attrs.get("feed", "iex")
             tail = tail[tail.index > last].copy()
-            tail[["Open", "High", "Low", "Close"]] *= scale
-            if abs(np.log(scale)) > 0.1:  # a split after the join multiplies share counts; the dividend part of scale (a few %) must not touch volume
-                tail["Volume"] /= scale
+            df = df.copy()  # old part moves to the Alpaca (split- and dividend-adjusted) level, so the latest price is the real one
+            df[["Open", "High", "Low", "Close"]] /= scale
+            if abs(np.log(scale)) > 0.1:  # a split after the join: old share counts scale up; the dividend part (a few %) must not touch volume
+                df["Volume"] *= scale
             df = pd.concat([df, tail])
             df.attrs["feed"] = feed
     else:
