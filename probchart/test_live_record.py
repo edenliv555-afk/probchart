@@ -96,3 +96,29 @@ def test_early_close_days(A):
     assert not A._in_session(datetime(2026, 12, 24, 14, 0, tzinfo=ny))
     assert A._news_cutoff(datetime(2026, 12, 24, 14, 0, tzinfo=ny)).hour == 13
     assert A._session_over(pd.Timestamp("2026-12-24"), datetime(2026, 12, 24, 13, 31, tzinfo=ny))
+
+
+def test_halted_stock_resolves_on_the_market_calendar(A, tmp_path, monkeypatch):
+    """One missing bar (trading halt) must not shift the horizons: h counts market sessions (SPY), and the h-th session
+    is resolved when the stock has a bar that day."""
+    monkeypatch.setattr(A, "LIVE_DIR", tmp_path)
+    days = pd.bdate_range("2026-11-02", periods=15)
+    d0 = days[0].strftime("%Y-%m-%d")
+    _write(tmp_path, [dict(date=d0, logged_at="x", sym="A", price=1, score=0.1, line="x", earn_soon=False, sig="{}")], [], [])
+    (tmp_path / "lean_outcomes.csv").unlink()  # nothing resolved yet
+    spy = pd.DataFrame({"Close": [100.0] * len(days)}, index=days)
+    stock = pd.DataFrame({"Close": [100.0 + i for i in range(len(days))]}, index=days).drop(days[2])  # halted on day 2
+    monkeypatch.setattr(A, "get_hist", lambda s, max_age=0: spy if s == "SPY" else stock)
+    A.lean_resolve()
+    o = pd.read_csv(tmp_path / "lean_outcomes.csv").set_index("h")["ret"]
+    assert sorted(o.index) == sorted(A.LEAN_H)  # h=1, 5, 10 all resolved
+    assert abs(o.loc[5] - 0.05) < 1e-9 and abs(o.loc[10] - 0.10) < 1e-9  # the 5th / 10th market session, not shifted
+
+
+def test_voided_prediction_day_is_excluded(A, tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "LIVE_DIR", tmp_path)
+    p = [dict(date=d, logged_at="x", sym="A", price=1, score=0.1, line="x", earn_soon=False, sig="{}") for d in ("2026-11-02", "2026-11-03")]
+    _write(tmp_path, p, [], [])
+    (tmp_path / "lean_outcomes.csv").unlink()
+    (tmp_path / "lean_predictions_void.csv").write_text('date,reason\n2026-11-02,"after-hours price"\n', encoding="utf-8")
+    assert list(A._lean_preds()["date"]) == ["2026-11-03"]

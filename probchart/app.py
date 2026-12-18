@@ -586,7 +586,7 @@ def vprofile(sym, start, end, bins=40):
             "levels": [round(float(x), 4) for x in mid], "buy": [round(float(x) / 1e6, 3) for x in buy], "sell": [round(float(x) / 1e6, 3) for x in sell],
             "poc": round(float(mid[poc]), 4), "poc_i": int(poc), "vah": round(float(edges[b_ + 1]), 4), "val": round(float(edges[a_]), 4), "va": [int(a_), int(b_)],
             "last": round(last, 2), "pos": pos, "dist_poc": round((last / float(mid[poc]) - 1) * 100, 1),
-            "delta_ratio": round(delta / float(tot.sum()) * 100, 1), "cum_delta": cum[-1] if cum else 0,
+            "delta_ratio": round(delta / float(tot.sum()) * 100, 1) if tot.sum() > 0 else 0.0, "cum_delta": cum[-1] if cum else 0,
             "ret": round(float(seg["Close"].iloc[-1] / seg["Close"].iloc[0] - 1) * 100, 1), "hi": round(hi, 2), "lo": round(lo, 2),
             "est": bool(tail.sum() > 5 and (seg.index > sh_end).any())}
 
@@ -914,7 +914,7 @@ def chart_data(sym, days):
         "symbol": sym, "price": price or last, "src": src or "סגירה אחרונה", "chg": round(float(c.iloc[-1] / c.iloc[-2] - 1) * 100, 2),
         "dates": [x.strftime("%Y-%m-%d") for x in df.index[sel]],
         "o": ser(op, 2), "h": ser(hi, 2), "l": ser(lo, 2), "c": ser(c, 2),
-        "hx": None if days >= 1000 else {k: [None if np.isnan(x_) else round(float(x_), 2) for x_ in x.iloc[-756:]] for k, x in (("o", op), ("h", hi), ("l", lo), ("c", c))},
+        "hx": {k: [None if np.isnan(x_) else round(float(x_), 2) for x_ in x.iloc[-756:]] for k, x in (("o", op), ("h", hi), ("l", lo), ("c", c))},
         "sma20": ser(sma[20], 2), "sma50": ser(sma[50], 2), "sma200": ser(sma[200], 2),
         "bbu": ser(sma[20] + 2 * sd20, 2), "bbl": ser(sma[20] - 2 * sd20, 2),
         "rsi": ser(rsi, 1), "macd": ser(macd, 3), "msig": ser(msig, 3), "mhist": ser(macd - msig, 3),
@@ -1144,7 +1144,7 @@ def lean_from(a, b, c, nw):
                     "w": 1, "v": f"{mk['state']} · היום {_f1(mk['day'], 2)}%", "d": "SPY מעל ממוצע 200" if mk["above200"] else "SPY מתחת לממוצע 200"})
     if b and b.get("fund"):
         sig.append({"n": "דוחות כספיים (צמיחה ורווחיות)", "s": 1 if b["tier"] == "גבוה" else (-1 if b["tier"] == "נמוך" else 0), "w": 1.5,
-                    "v": f"{b['score']}/100 · {b['tier']}", "d": "יחסית ל-150 המניות הנזילות"})
+                    "v": f"{b['score']}/100 · {b['tier']}", "d": "יחסית לכ-150 המניות הנזילות"})
     if b:
         f12 = next((h_ for h_ in b.get("hist", []) if h_.get("h") == "12 חודשים"), None)
         sig.append({"n": "תמונת טווח ארוך", "s": ((0.7 if f12 and f12["up"] >= 70 else 0) if b.get("is_index") else _cl(b.get("pts", 0), 3)),
@@ -1241,7 +1241,33 @@ def _lean_preds():
     if not f.exists():
         return None
     d = pd.read_csv(f)
+    d["date"] = d["date"].astype(str)
+    vf = LIVE_DIR / "lean_predictions_void.csv"
+    if vf.exists():  # a whole logged day found invalid later (e.g. scored with an after-hours price): excluded everywhere
+        d = d[~d["date"].isin(set(pd.read_csv(vf)["date"].astype(str)))]
     return d[[c for c in ["date", "sym", "price", "score", "line", "earn_soon", "sig"] if c in d.columns]]
+
+
+_beta_cache = {}
+
+
+def _beta_at(sym, date):
+    """Point-in-time beta to SPY: daily returns of the 252 sessions up to and including `date` (needs 120+). 1.0 if unknown."""
+    k = (sym, str(date))
+    if k not in _beta_cache:
+        b = 1.0
+        try:
+            t = pd.Timestamp(date)
+            c = get_hist(sym, max_age=86400)["Close"]
+            m = get_hist("SPY", max_age=86400)["Close"]
+            r = pd.concat([c, m], axis=1, join="inner")
+            r = r[r.index <= t].pct_change().dropna().iloc[-252:]
+            if len(r) >= 120 and r.iloc[:, 1].var() > 0:
+                b = float(r.iloc[:, 0].cov(r.iloc[:, 1]) / r.iloc[:, 1].var())
+        except Exception:
+            pass
+        _beta_cache[k] = b
+    return _beta_cache[k]
 
 
 def _session_over(ts, asof=None):
@@ -1301,8 +1327,11 @@ def lean_resolve():
             continue
         i, j = c.index.get_loc(t), spy.index.get_loc(t)
         for h in need:
-            if i + h < len(c) and j + h < len(spy) and c.index[i + h] == spy.index[j + h] and _session_over(c.index[i + h], at):
-                r_ = float(c.iloc[i + h] / c.iloc[i] - 1)
+            if j + h >= len(spy):
+                continue
+            t2 = spy.index[j + h]  # the h-th market session after the prediction (a halted stock keeps the calendar)
+            if t2 in c.index and _session_over(t2, at):
+                r_ = float(c.loc[t2] / c.iloc[i] - 1)
                 m_ = float(spy.iloc[j + h] / spy.iloc[j] - 1)
                 new.append({"date": d, "sym": s_, "h": h, "ret": round(r_, 5), "spy_ret": round(m_, 5), "up": int(r_ > 0)})
     if new:
@@ -1325,22 +1354,46 @@ def lean_report():
     oc = lean_outcomes()
     m = pr.merge(oc, on=["date", "sym"])
     from scipy.stats import spearmanr
+    m["beta"] = [_beta_at(s_, d_) for s_, d_ in zip(m["sym"], m["date"])]
     for h, g in m.groupby("h"):
         g = g.copy()
-        g["ex"] = g["ret"] - g["spy_ret"]
+        # return beyond what the market move explains for this stock (beta x SPY): high-beta stocks do not "win" on up days
+        g["ex"] = g["ret"] - g["beta"] * g["spy_ret"]
+        g["uday"] = g.groupby("date")["up"].transform("mean")  # share of the whole list that rose that day = chance level
+        keep = set(sorted(g["date"].unique())[::max(1, int(h))])  # non-overlapping dates for t
         rows = []
         for k in LEAN_ORDER:
             x = g[g["line"] == k]
             if len(x):
-                rows.append({"line": k, "n": int(len(x)), "up": round(float(x["up"].mean()) * 100, 1),
-                             "ret": round(float(x["ret"].mean()) * 100, 2), "ex": round(float(x["ex"].mean()) * 100, 2)})
-        ics = [spearmanr(x["score"], x["ret"])[0] for _, x in g.groupby("date") if len(x) >= 20]
-        ics = [v for v in ics if not np.isnan(v)]
+                dd = x.groupby("date").agg(ex=("ex", "mean"), up=("up", "mean"), base=("uday", "first"), n=("ex", "size"))
+                ind = dd[dd.index.isin(keep)]["ex"]
+                t = round(float(ind.mean() / (ind.std(ddof=1) / np.sqrt(len(ind)))), 2) if len(ind) >= 5 and ind.std(ddof=1) > 0 else None
+                rows.append({"line": k, "n": int(len(x)), "days": int(len(dd)),
+                             "up": round(float(dd["up"].mean()) * 100, 1), "base": round(float(dd["base"].mean()) * 100, 1),
+                             "ret": round(float(x.groupby("date")["ret"].mean().mean()) * 100, 2),
+                             "ex": round(float(dd["ex"].mean()) * 100, 2), "t": t})
+        ics, dts = [], []
+        for dt, x in g.groupby("date"):
+            if len(x) >= 20:
+                v = spearmanr(x["score"], x["ex"])[0]
+                if not np.isnan(v):
+                    ics.append(v)
+                    dts.append(dt)
+        ind = [v for v, dt in zip(ics, dts) if dt in keep]
+        ic_t = round(float(np.mean(ind) / (np.std(ind, ddof=1) / np.sqrt(len(ind)))), 2) if len(ind) >= 5 and np.std(ind, ddof=1) > 0 else None
         out["by_h"][str(int(h))] = {"matured": int(len(g)), "days": int(g["date"].nunique()), "rows": rows,
                                      "all_up": round(float(g["up"].mean()) * 100, 1), "all_ret": round(float(g["ret"].mean()) * 100, 2),
-                                     "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_days": len(ics),
+                                     "ic": round(float(np.mean(ics)), 3) if ics else None, "ic_days": len(ics), "ic_t": ic_t, "ic_ind": len(ind),
                                      "unresolved": int(pr["date"].isin(set(oc.loc[oc["h"] == h, "date"])).sum() - len(g)),
                                      "sigs": _sig_report(g, int(h))}
+    # one check mark rule for every component x horizon shown: two-sided 5% after Bonferroni, at least 20 independent days
+    from scipy.stats import t as _tdist
+    allr = [r for v in out["by_h"].values() for r in v["sigs"]]
+    for r in allr:
+        need = float(_tdist.ppf(1 - 0.05 / (2 * max(1, len(allr))), r["ind"] - 1)) if r.get("ind", 0) >= 20 else None
+        r["t_need"] = round(need, 2) if need else None
+        r["verdict"] = None if (need is None or r["ic_t"] is None) else ("ok" if r["ic_t"] >= need else ("inv" if r["ic_t"] <= -need else None))
+    out["n_tests"] = len(allr)
     return out
 
 
@@ -1574,7 +1627,8 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 <script>
 const $=id=>document.getElementById(id), f=(x,d=1)=>x==null?'--':Number(x).toFixed(d);
 const HZ=[[1,'יום'],[3,'3 ימים'],[5,'5 ימים'],[10,'10 ימים']], DZ=[[180,'חצי שנה'],[365,'שנה'],[730,'שנתיים'],[1825,'5 שנים']];
-const S={sym:localStorage.sym||'AAPL',h:+(localStorage.h||5),days:+(localStorage.days||365),tab:localStorage.tab||'sum',sdays:+(localStorage.sdays||365),tf:localStorage.tf||'1D'};
+const TICK=/^[A-Z0-9.\-]{1,10}$/;
+const S={sym:TICK.test(localStorage.sym||'')?localStorage.sym:'AAPL',h:+(localStorage.h||5),days:+(localStorage.days||365),tab:localStorage.tab||'sum',sdays:+(localStorage.sdays||365),tf:localStorage.tf||'1D'};
 const TF=[['1D','יומי'],['1H','שעה'],['15m','15 דק׳']];
 const HZT={'1D':HZ,'1H':[[1,'שעה'],[2,'2 שעות']],'15m':[[2,'30 דק׳'],[4,'שעה'],[8,'שעתיים']]};
 const DZT={'1D':DZ,'1H':[[5,'שבוע'],[10,'שבועיים'],[20,'חודש'],[60,'3 חודשים']],'15m':[[1,'יום מסחר'],[3,'3 ימים'],[5,'שבוע'],[10,'שבועיים']]};
@@ -1585,7 +1639,7 @@ const sg=x=>x>0?'+':'';
 const N=s=>String(s).replace(/([+\-−]?\$?\d[\d,]*\.?\d*%?)/g,'<bdi dir="ltr">$1</bdi>');
 function seg(arr,key){return `<div class="seg">`+arr.map(([v,l])=>`<button class="${S[key]==v?'on':''}" onclick="S.${key}=${v};localStorage.${key}=${v};load()">${l}</button>`).join('')+`</div>`}
 $('chips').innerHTML=['AAPL','NVDA','TSLA','MSFT','AMZN','META','SPY','QQQ'].map(s=>`<button onclick="S.sym='${s}';load()">${s}</button>`).join('');
-function go(e){e.preventDefault();S.sym=$('sym').value.trim().toUpperCase();load()}
+function go(e){e.preventDefault();const v=$('sym').value.trim().toUpperCase();if(!TICK.test(v)){$('sym').value=S.sym;return}S.sym=v;load()}
 function setTab(t){S.tab=t;if($('mbar'))$('mbar').classList.remove('on');localStorage.tab=t;load()}
 function chrome(){
   $('sym').value=S.sym;localStorage.sym=S.sym;$('tk').innerHTML=S.sym;
@@ -1641,26 +1695,26 @@ async function loadLean(){
   const col=k=>k.includes('קנייה')?'up':(k.includes('מכירה')?'dn':'');
   const tc=r.today_counts||{};
   let html=`<section class="card sec"><h2>האם הציון "נטייה לקנייה / למכירה" עובד בפועל?</h2>
-   <p class="sub">כל יום מסחר ב-16:20 (שעון ניו יורק) המערכת שומרת את הציון של 150 המניות, ואחרי יום, 5 ימים ו-10 ימים בודקת מה קרה בפועל. שום דבר לא נמחק או מתוקן בדיעבד. זה המבחן האמיתי, על עתיד שלא ראינו.</p>
+   <p class="sub">כל יום מסחר ב-16:20 (שעון ניו יורק) המערכת שומרת את הציון של כ-150 המניות, ואחרי יום, 5 ימים ו-10 ימים בודקת מה קרה בפועל. שום שורה לא נמחקת: טעות מתוקנת רק בשורה חדשה ובקובץ פסילה גלוי (16.12.2026 נפסל: הציון חושב עם מחיר מהמסחר שאחרי הסגירה). זה המבחן האמיתי, על עתיד שלא ראינו.</p>
    <div class="kgrid">${[['ימי מעקב',N(r.days||0)],['ציונים שנשמרו',N((r.n_pred||0).toLocaleString())],['התחלה',r.first?N(r.first):'מחר אחרי הסגירה'],['עדכון אחרון',r.last?N(r.last):'--']].map(([k,v])=>`<div class="kt"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
    ${r.last?`<div class="mut" style="margin-top:10px">חלוקת הציונים ביום האחרון: ${Object.entries(tc).map(([k,v])=>`<span class="${col(k)}">${k} ${N(v)}</span>`).join(' · ')}</div>`:''}</section>`;
   const hs=Object.keys(r.by_h||{});
   if(!hs.length)html+=`<section class="card sec"><div class="msg">עדיין אין תוצאות. התוצאה הראשונה תופיע יום מסחר אחד אחרי הרישום הראשון, ותוצאות של 5 ו-10 ימים אחרי שבוע ושבועיים. כדי שהמספרים יהיו משמעותיים צריך לפחות חודש-חודשיים.</div></section>`;
   for(const h of hs){const x=r.by_h[h];
     html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.${x.unresolved>0?` ${N(x.unresolved)} תחזיות הבשילו אבל לא נבדקו (חסר יום מסחר בנתונים של המניה), והן לא בחישוב.`:''} מ-17.12.2026 התשואה כוללת דיבידנדים (מחירים מתואמים); לפני כן רק שינוי מחיר.</p>
-     <table><tr><th>הציון באותו יום</th><th>כמה פעמים</th><th>% שעלו</th><th>תשואה ממוצעת</th><th>מול SPY</th></tr>
-     ${x.rows.map(y=>`<tr><td class="${col(y.line)}"><b>${y.line}</b></td><td>${N(y.n)}</td><td>${N(y.up+'%')}</td><td class="${y.ret>=0?'up':'dn'}">${N(sg(y.ret)+f(y.ret,2)+'%')}</td><td class="${y.ex>=0?'up':'dn'}">${N(sg(y.ex)+f(y.ex,2)+'%')}</td></tr>`).join('')}</table>
-     <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות למעלה בעמודות "% שעלו" ו"מול SPY", ו"נטייה חזקה למכירה" למטה, באופן עקבי לאורך זמן. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים; 0 = אין קשר, מעל 0.03 לאורך זמן = טוב).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`;
+     <table><tr><th>הציון באותו יום</th><th>כמה פעמים</th><th>% שעלו</th><th>תשואה ממוצעת</th><th>מעבר לשוק*</th></tr>
+     ${x.rows.map(y=>`<tr><td class="${col(y.line)}"><b>${y.line}</b></td><td>${N(y.n)}<div class="mut">${N(y.days)} ימים</div></td><td>${N(y.up+'%')}<div class="mut">במקרה: ${N(y.base+'%')}</div></td><td class="${y.ret>=0?'up':'dn'}">${N(sg(y.ret)+f(y.ret,2)+'%')}</td><td class="${y.ex>=0?'up':'dn'}">${N(sg(y.ex)+f(y.ex,2)+'%')}${y.t!=null?`<div class="mut">t ${N(f(y.t,1))}</div>`:''}</td></tr>`).join('')}</table>
+     <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות מעל "במקרה" ובפלוס ב"מעבר לשוק", ו"נטייה חזקה למכירה" הפוך, באופן עקבי לאורך זמן. *מעבר לשוק = תשואת המניה פחות מה שתנועת השוק מסבירה לה (בטא × SPY), כדי שמניות תנודתיות לא "ינצחו" סתם ביום עולה. הממוצעים מחושבים קודם לכל יום ואז בין הימים, כי מניות באותו יום זזות יחד. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה מעבר לשוק: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים${x.ic_t!=null?`, t ${N(f(x.ic_t,1))} על ${N(x.ic_ind)} ימים בלתי-תלויים`:''}; 0 = אין קשר).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`;
     const sg2=(x.sigs||[]);
     if(sg2.length){const E=v=>String(v).replace(/[&<>"']/g,''),ok=v=>v==null?'':(v>=0.03?'up':(v<=-0.03?'dn':'')),bar=v=>v==null?'':`<span style="display:inline-block;height:8px;width:${Math.min(60,Math.abs(v)*600)}px;background:${v>=0?'var(--g)':'var(--r)'};border-radius:3px;vertical-align:middle"></span>`;
       html+=`<section class="card sec"><h2>מי מהרכיבים צופה נכון? (אחרי ${H[h]||h+' ימים'})</h2>
        <p class="sub">כל אחד מהסימנים שמרכיבים את הציון, נבדק לבד על מה שקרה בפועל, מול SPY. מסודר מהטוב לגרוע.</p>
        <table><tr><th>רכיב</th><th>מתאם</th><th>פגיעה בכיוון</th><th>ימים</th></tr>
        ${sg2.map(y=>`<tr><td><b>${E(y.n)}</b>${y.kind=='market'?'<div class="mut">מצב שוק: נבדק מול כיוון SPY</div>':''}</td>
-         <td class="${ok(y.ic)}" style="white-space:nowrap">${y.ic==null?'--':N(sg(y.ic)+f(y.ic,3))} ${bar(y.ic)}${y.ic_t!=null&&Math.abs(y.ic_t)>=3?' <b title="חזק מספיק כדי לא לצאת במקרה (|t|≥3)">✓</b>':''}</td>
+         <td class="${ok(y.ic)}" style="white-space:nowrap">${y.ic==null?'--':N(sg(y.ic)+f(y.ic,3))} ${bar(y.ic)}${y.verdict=='ok'?' <b title="עבר את הסף המחמיר">✓</b>':(y.verdict=='inv'?' <b class="dn" title="עובד בכיוון ההפוך, באופן עקבי">הפוך</b>':'')}</td>
          <td>${y.hit==null?'--':N(y.hit+'%')}<div class="mut">${y.base!=null?'במקרה: '+N(y.base+'%')+' · ':''}${N(y.obs)} מקרים</div></td><td>${N(y.days)}${y.ind!=null&&y.ind!=y.days?`<div class="mut">${N(y.ind)} בלתי-תלויים</div>`:''}</td></tr>`).join('')}</table>
-       <div class="caution" style="margin-top:10px">⚠ נבדקים כאן ${N(sg2.length)} רכיבים בכמה אופקים. גם בלי שום יכולת, 1–2 מהם ייראו טובים במקרה. לכן ✓ מופיע רק כשהתוצאה חזקה מאוד (|t|≥3), והיא מחושבת רק על ימים שהתוצאות שלהם לא חופפות (כל ${N(h)} ימים). "במקרה" = כמה היה יוצא בניחוש עיוור באותם ימים: רכיב טוב צריך להיות מעליו. שינוי משקל ברכיב רק לפי הכלל שנקבע מראש (60 ימי מסחר לפחות), ורק באישורך.</div>
-       <div class="caution" style="margin-top:10px"><b>מתאם</b>: האם מניות שקיבלו ברכיב הזה ציון גבוה יותר הצליחו יותר מ-SPY באותו יום. 0 = אין קשר, מעל +0.03 לאורך זמן = הרכיב עובד, מתחת ל-0.03- = הרכיב הפוך. <b>פגיעה בכיוון</b>: כשהרכיב היה ברור (חזק), באיזה אחוז מהמקרים הכיוון התאים. 50% = מטבע. ✓ = עקבי מספיק כדי לא להיות מקרי (אחרי 5 ימים לפחות). פחות מ-20 ימים = רעש.</div></section>`}}
+       <div class="caution" style="margin-top:10px">⚠ נבדקים כאן ${N(sg2.length)} רכיבים בכמה אופקים. גם בלי שום יכולת, 1–2 מהם ייראו טובים במקרה. לכן ✓ מופיע רק אחרי 20 ימים בלתי-תלויים לפחות (ימים שהתוצאות שלהם לא חופפות, כל ${N(h)} ימים), ורק כשהתוצאה עוברת סף שמתוקן למספר הבדיקות (${N(r.n_tests||sg2.length)} בדיקות; בערך ‎|t|≥3.5). "במקרה" = כמה היה יוצא בניחוש עיוור באותם ימים: רכיב טוב צריך להיות מעליו. שינוי משקל ברכיב רק לפי הכלל שנקבע מראש (60 ימי מסחר לפחות), ורק באישורך.</div>
+       <div class="caution" style="margin-top:10px"><b>מתאם</b>: האם מניות שקיבלו ברכיב הזה ציון גבוה יותר הצליחו יותר מ-SPY באותו יום. 0 = אין קשר, מעל +0.03 לאורך זמן = הרכיב עובד, מתחת ל-0.03- = הרכיב הפוך. <b>פגיעה בכיוון</b>: כשהרכיב היה ברור (חזק), באיזה אחוז מהמקרים הכיוון התאים. השווה ל"במקרה" שמתחת, לא ל-50%. ✓ = עקבי מספיק כדי לא להיות מקרי; "הפוך" = עקבי בכיוון ההפוך. פחות מ-20 ימים בלתי-תלויים = רעש.</div></section>`}}
   $('app').innerHTML=calibHTML(cb)+html;$('st').textContent='מתעדכן אוטומטית אחרי כל סגירה';
 }
 const COLDEF=['סיכוי לעלייה לפי ההיסטוריה','תוכנית עסקה לפי הספר','המספרים המרכזיים','איך הציון הכולל מורכב','מה אומר הגרף','חדשות ודוחות','למה המספרים','פרופיל נפח','תבניות בגרף','מה אומרים הדוחות'];
@@ -1869,7 +1923,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
   </section>
   ${nw?`<section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px"><div><h2>חדשות ודוחות</h2><p class="sub" style="margin:0">כותרות אחרונות מ-Alpaca. ירוק / אדום = מילים חיוביות / שליליות בכותרת (קירוב גס).</p></div>
    <div class="kgrid" style="grid-template-columns:repeat(2,minmax(150px,1fr));margin:0">${kv('דוח אחרון (משוער)',nw.last_earn?N(nw.last_earn):'--','','לפי קפיצת מחיר בנפח חריג')}${kv('דוח הבא (משוער)',nw.next_earn?N(nw.next_earn):'--',earnSoon?'dn':'',nw.days_to!=null?`בעוד ${nw.days_to} ימי מסחר, הערכה ±שבוע`:'')}</div></div>
-   <div class="news">${nw.items.map(i=>`<div class="nwi"><span class="dot ${i.tone>0?'bull':(i.tone<0?'bear':'neutral')}"></span><div><a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(i.h)}</a><div class="mut" style="font-size:12px"><bdi dir="ltr">${i.t}</bdi> · ${esc(i.src)}</div></div></div>`).join('')||'<div class="msg">אין כתבות</div>'}</div></section>`:''}
+   <div class="news">${nw.items.map(i=>`<div class="nwi"><span class="dot ${i.tone>0?'bull':(i.tone<0?'bear':'neutral')}"></span><div><a href="${/^https?:\/\//i.test(i.url||'')?esc(i.url):'#'}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(i.h)}</a><div class="mut" style="font-size:12px"><bdi dir="ltr">${i.t}</bdi> · ${esc(i.src)}</div></div></div>`).join('')||'<div class="msg">אין כתבות</div>'}</div></section>`:''}
   <section class="card sec"><h2>למה המספרים לא "בטוחים"</h2>
    <p class="note">בבדיקה על 5 שנים של נתונים, המודל לטווח קצר היה צמוד ל-50%: הוא לא מבדיל באופן אמין בין ימים טובים לרעים (AUC ${N(a.stats.auc)}, 0.50 = הטלת מטבע). לכן ההסתברות לימים הקרובים קרובה לממוצע, וזה המצב האמיתי ולא תקלה. הציון הכולל הוא סיכום מסודר של הנתונים שמוצגים כאן, לא תחזית מוכחת ולא ייעוץ.</p></section>`;
   drawDash(c);attachSel(c);initSel(c);

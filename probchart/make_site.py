@@ -12,41 +12,53 @@ import app as A  # noqa: E402
 SITE = Path(os.getenv("SITE_DIR", str(HERE.parent / "site")))
 
 SHIM = r"""
-const SD={};let IDX=null,KEYP=null,ENC=null;
+const SD={};let IDX=null,IDXT=0,KEYP=null,ENC=null,PW=null;
 function askPass(msg){return new Promise(res=>{
   $('app').innerHTML=`<section class="card sec" style="max-width:420px;margin:30px auto"><h2>כניסה</h2><p class="sub">${msg||'הנתונים מוצפנים. הקלד את הסיסמה פעם אחת, והיא תישמר בטלפון הזה.'}</p>
    <form id="pf"><input id="pw" type="password" autocomplete="current-password" style="width:100%;font-size:16px;padding:12px" placeholder="סיסמה"><button class="pri" style="margin-top:10px;width:100%;padding:12px">כניסה</button></form></section>`;
   $('pf').onsubmit=e=>{e.preventDefault();const v=$('pw').value;if(v)res(v)};$('pw').focus()})}
+async function loadEnc(){  // salt + iterations of the current publication (each publication has a new salt)
+  const r=await fetch('data/key.json',{cache:'no-cache'});if(!r.ok)throw new Error('key '+r.status);ENC=await r.json();KEYP=null}
 async function getKey(){
   if(KEYP)return KEYP;
-  let pw=null;try{pw=localStorage.pcpw}catch(e){}
-  if(!pw)pw=await askPass();
-  const te=new TextEncoder(),base=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+  if(!PW){try{PW=localStorage.pcpw||null}catch(e){}if(PW==='undefined'||PW==='null')PW=null}
+  if(!PW)PW=await askPass();
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(PW),'PBKDF2',false,['deriveKey']);
   KEYP=crypto.subtle.deriveKey({name:'PBKDF2',salt:Uint8Array.from(atob(ENC.salt),c=>c.charCodeAt(0)),iterations:ENC.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
-  KEYP.pw=pw;return KEYP}
+  return KEYP}
 async function getJ(u){
-  if(ENC===null){try{const r=await fetch('data/key.json',{cache:'no-cache'});ENC=r.ok?await r.json():false}catch(e){ENC=false}}
-  if(!ENC){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);return r.json()}
-  const r=await fetch(u.replace(/\.json$/,'.bin'),{cache:'no-cache'});if(!r.ok)throw new Error(r.status);
-  const b=new Uint8Array(await r.arrayBuffer());
-  for(let t=0;t<3;t++){const kp=getKey(),k=await kp;
-    try{const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12));
-      try{localStorage.pcpw=kp.pw||localStorage.pcpw}catch(e){}
-      const txt=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();return JSON.parse(txt)}
-    catch(e){KEYP=null;try{delete localStorage.pcpw}catch(_){}
-      const pw=await askPass('סיסמה שגויה, נסה שוב.');try{localStorage.pcpw=pw}catch(_){}}}
-  throw new Error('סיסמה שגויה')}
-async function sumOf(sym){if(!SD[sym])SD[sym]=await getJ('data/s/'+encodeURIComponent(sym)+'.json');return SD[sym]}
+  if(!ENC)await loadEnc();  // a network error throws here and is retried on the next call
+  const bin=u.replace(/\.json$/,'.bin'),get=async()=>{const r=await fetch(bin,{cache:'no-cache'});if(!r.ok)throw new Error(r.status);return new Uint8Array(await r.arrayBuffer())};
+  let b=await get(),plain=null,reread=false;
+  for(let t=0;t<4&&!plain;t++){
+    const k=await getKey();
+    try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12))}
+    catch(e){KEYP=null;
+      if(!reread){reread=true;await loadEnc();b=await get();continue}  // new publication since the key was made: not a wrong password
+      PW=null;try{delete localStorage.pcpw}catch(_){}
+      PW=await askPass('סיסמה שגויה, נסה שוב.')}}
+  if(!plain)throw new Error('סיסמה שגויה');
+  try{localStorage.pcpw=PW}catch(e){}
+  const txt=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();return JSON.parse(txt)}
+const FRESH=6e5;  // data older than 10 minutes in memory is fetched again
+async function getIdx(){
+  if(!IDX||Date.now()-IDXT>FRESH){const d=await getJ('data/index.json');if(IDX&&d.updated!==IDX.updated)for(const k in SD)delete SD[k];IDX=d;IDXT=Date.now()}
+  return IDX}
+async function sumOf(sym){
+  const o=SD[sym];if(o&&Date.now()-o._t<FRESH)return o;
+  try{const d=await getJ('data/s/'+encodeURIComponent(sym)+'.json');d._t=Date.now();SD[sym]=d;return d}catch(e){if(o)return o;throw e}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!IDX||Date.now()-IDXT<FRESH)return;
+  const u=IDX.updated;getIdx().then(d=>{if(d.updated!==u&&typeof load=='function')load()}).catch(()=>{})});
 function sliceSum(d,days){
   const c=d.c,n=c.dates.length,last=new Date(c.dates[n-1]),from=new Date(last-days*864e5);
   let i0=c.dates.findIndex(x=>new Date(x)>=from);if(i0<0)i0=0;
   const cc={};for(const k in c)cc[k]=Array.isArray(c[k])&&c[k].length===n?c[k].slice(i0):c[k];
-  cc.hx={o:c.o,h:c.h,l:c.l,c:c.c};  // full history: the plan's history check must not depend on the chart range
+  const k7=Math.max(0,n-756);cc.hx=c.hx||{o:c.o.slice(k7),h:c.h.slice(k7),l:c.l.slice(k7),c:c.c.slice(k7)};  // the last 3 years, as on the computer, whatever the chart range
   if(cc.spy&&cc.c){const k0=cc.spy.findIndex((v,i)=>v!=null&&cc.c[i]!=null);if(k0>=0){const k=cc.c[k0]/cc.spy[k0];cc.spy=cc.spy.map(v=>v==null?null:Math.round(v*k*100)/100)}}
   return {a:d.a,b:d.b,c:cc,nw:d.nw,lean:d.lean,sp:d.sp};
 }
-function vprofJS(d,start,end){
-  const c=d.c,idx=c.dates.map((x,i)=>i).filter(i=>c.dates[i]>=start&&c.dates[i]<=end);
+function vprofJS(d,start,end,sym){
+  const c=d.c,idx=c.dates.map((x,i)=>i).filter(i=>c.dates[i]>=start&&c.dates[i]<=end&&c.l[i]!=null&&c.h[i]!=null);
   if(idx.length<2)return {error:'טווח קצר מדי'};
   const B=40,lo=Math.min(...idx.map(i=>c.l[i])),hi=Math.max(...idx.map(i=>c.h[i]))+1e-9,step=(hi-lo)/B;
   const edges=[...Array(B+1)].map((_,k)=>lo+k*step),mid=edges.slice(0,-1).map((e,k)=>(e+edges[k+1])/2),buy=Array(B).fill(0),sell=Array(B).fill(0);
@@ -61,7 +73,7 @@ function vprofJS(d,start,end){
   const lastI=idx[idx.length-1],last=c.c[lastI],r2=x=>Math.round(x*100)/100,r4=x=>Math.round(x*1e4)/1e4;
   const pos=last>edges[b+1]?'מעל אזור הערך':(last<edges[a]?'מתחת לאזור הערך':'בתוך אזור הערך');
   const delta=buy.reduce((s,x)=>s+x,0)-sell.reduce((s,x)=>s+x,0);
-  return {symbol:S.sym,start:c.dates[idx[0]],end:c.dates[lastI],n:idx.length,levels:mid.map(r4),buy:buy.map(x=>Math.round(x/1e3)/1e3),sell:sell.map(x=>Math.round(x/1e3)/1e3),
+  return {symbol:sym||S.sym,start:c.dates[idx[0]],end:c.dates[lastI],n:idx.length,levels:mid.map(r4),buy:buy.map(x=>Math.round(x/1e3)/1e3),sell:sell.map(x=>Math.round(x/1e3)/1e3),
     poc:r4(mid[poc]),poc_i:poc,vah:r4(edges[b+1]),val:r4(edges[a]),va:[a,b],last:r2(last),pos,dist_poc:Math.round((last/mid[poc]-1)*1000)/10,
     delta_ratio:T?Math.round(delta/T*1000)/10:0,cum_delta:Math.round(run/1e4)/100,ret:Math.round((last/c.c[idx[0]]-1)*1000)/10,hi:r2(hi),lo:r2(lo),est:false};
 }
@@ -75,14 +87,14 @@ function showStale(){try{
   d.textContent=`שים לב: הנתונים לא עודכנו כבר ${Math.round(h)} שעות. ייתכן שהעדכון האוטומטי ב-GitHub נכשל.`;
   document.querySelector('.titlebar').before(d)}catch(e){}}
 async function api(path){try{
-  const u=new URL(path,location.href),q=u.searchParams,sym=(q.get('symbol')||'').toUpperCase(),p=u.pathname;
+  const u=new URL(path,location.href),q=u.searchParams,sym=(q.get('symbol')||'').toUpperCase().replace(/[^A-Z0-9.\-]/g,''),p=u.pathname;
   if(p.endsWith('/api/summary')){let d;try{d=await sumOf(sym)}catch(e){return {error:`${sym} לא נמצאת באפליקציה. אפשר לבחור מניה מהלשונית "כל המניות", או להוסיף אותה לקובץ watchlist.txt ב-GitHub (היא תופיע אחרי העדכון הבא).`}}
-    if(!IDX){try{IDX=await getJ('data/index.json')}catch(e){}}showStale();
+    try{await getIdx()}catch(e){}showStale();
     return sliceSum(d,+q.get('days')||365)}
   if(p.endsWith('/api/long')){try{const d=await sumOf(sym);return d.b||{error:'אין נתוני טווח ארוך'}}catch(e){return {error:`${sym} לא זמין באפליקציה.`}}}
   if(p.endsWith('/api/leanlog'))return await getJ('data/leanlog.json');
   if(p.endsWith('/api/calib')){try{return await getJ('data/calib.json')}catch(e){return {error:'אין נתוני כיול עדיין'}}}
-  if(p.endsWith('/api/vprofile'))return vprofJS(await sumOf(sym),q.get('start'),q.get('end'));
+  if(p.endsWith('/api/vprofile'))return vprofJS(await sumOf(sym),q.get('start'),q.get('end'),sym);
   return {error:'לא זמין באפליקציה'}
 }catch(e){return {error:'אין חיבור לאינטרנט'}}}
 (function(){try{
@@ -117,7 +129,7 @@ function spark(a){if(!a||a.length<2)return '';const w=50,h=22,lo=Math.min(...a),
 let LF='',LK='all';
 function setLK(k){LK=k;const y=scrollY;loadList().then(()=>scrollTo(0,y))}
 async function loadList(){
-  if(!IDX){try{IDX=await getJ('data/index.json')}catch(e){fail('אין חיבור לאינטרנט');return}}
+  try{await getIdx()}catch(e){if(!IDX){fail('אין חיבור לאינטרנט');return}}
   const col=k=>k.includes('קנייה')?'up':(k.includes('מכירה')?'dn':''),
     short=k=>k.replace('נטייה חזקה למכירה','מכירה חזקה').replace('נטייה חזקה לקנייה','קנייה חזקה').replace('נטייה למכירה','מכירה').replace('נטייה לקנייה','קנייה'),
     safe=x=>String(x).replace(/[^A-Z0-9.\-]/gi,'');
@@ -130,7 +142,7 @@ async function loadList(){
     rowsF=()=>{const q=LF.trim().toUpperCase(),k=(KF[LK]||KF.all)[1];return IDX.rows.filter(r=>k(r)&&(!q||r.sym.includes(q)||String(r.sector||'').toUpperCase().includes(q)))};
   $('app').innerHTML=unusualHTML(IDX.rows,safe)+`<section class="card sec"><h2>כל המניות לפי הציון</h2><p class="sub">נתונים נכונים ל־<bdi dir="ltr">${String(IDX.updated).replace(/[&<>"']/g,"")}</bdi>. לחץ על מניה לפירוט.</p>
    <input id="lf" type="search" value="${LF.replace(/[^A-Za-z0-9 .\-֐-׿]/g,'')}" placeholder="חיפוש מניה או סקטור" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:16px;text-transform:none;margin:4px 0 10px">
-   ${favs.length?`<h3 style="margin:6px 0">★ המועדפים שלי</h3>${tbl(IDX.rows.filter(r=>favs.includes(r.sym)))}<h3 style="margin:16px 0 6px">כל המניות</h3>`:''}
+   ${favs.length?`<h3 style="margin:6px 0">★ המועדפים שלי</h3>${tbl(IDX.rows.filter(r=>favs.includes(r.sym)))}${(dead=>dead.length?`<div class="mut" style="margin:6px 0">כבר לא ברשימה: ${dead.map(s=>`<button class="favb on" onclick="toggleFav('${s}',event)" aria-label="הסר ממועדפים">★</button>${s}`).join(' ')} (הקש על הכוכב להסרה)</div>`:'')(favs.filter(s=>!IDX.rows.some(r=>r.sym==s)))}<h3 style="margin:16px 0 6px">כל המניות</h3>`:''}
    <div class="seg" style="margin:0 0 10px;flex-wrap:wrap">${Object.entries(KF).map(([k,[l,fn]])=>`<button class="${LK==k?'on':''}" onclick="setLK('${k}')">${l} (${IDX.rows.filter(fn).length})</button>`).join('')}</div>
    <div id="lrows">${tbl(rowsF())}</div>
    <div class="caution" style="margin-top:10px">⚠ = דוח רבעוני משוער בשבוע הקרוב. "קנייה" = ציון ‎+20 ומעלה, "מכירה" = ‎-20 ומטה. הנתונים מתעדכנים כל שעה בזמן המסחר ואחרי הסגירה. הציון לפי הספר, לא הוכח סטטיסטית, ואינו ייעוץ השקעות.</div></section>`;
@@ -197,7 +209,7 @@ def encrypt_data():
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-    salt, it = os.urandom(16), 210000
+    salt, it = os.urandom(16), 600000  # OWASP 2023 figure for PBKDF2-SHA256
     key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=it).derive(pw.encode())
     aes = AESGCM(key)
     n = 0

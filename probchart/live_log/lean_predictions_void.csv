@@ -1,0 +1,2 @@
+date,reason
+2026-12-16,"score and logged price used an after-hours IEX trade (logged 19:38 ET; fixed 2026-12-17): excluded from the live record"
