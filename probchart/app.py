@@ -188,7 +188,8 @@ def get_hist(sym, max_age=900):
             feed = tail.attrs.get("feed", "iex")
             tail = tail[tail.index > last].copy()
             tail[["Open", "High", "Low", "Close"]] *= scale
-            tail["Volume"] /= scale  # a split after the join multiplies share counts by the same factor
+            if abs(np.log(scale)) > 0.1:  # a split after the join multiplies share counts; the dividend part of scale (a few %) must not touch volume
+                tail["Volume"] /= scale
             df = pd.concat([df, tail])
             df.attrs["feed"] = feed
     else:
@@ -527,7 +528,7 @@ def market_weather(mkt):
     d1 = float(c.iloc[-1] / c.iloc[-2] - 1)
     vol = float(c.pct_change().iloc[-20:].std() * np.sqrt(252))
     above = float(c.iloc[-1]) > ma200
-    state = "שוק עולה" if above and r20 > 0 else ("שוק יורד" if (not above) and r20 < 0 else "שוק מעורב")
+    state = "שוק עולה" if above and r20 > 0 else ("שוק יורד (מתחת לממוצע השנתי)" if (not above) and r20 < 0 else "שוק מעורב")
     return {"state": state, "above200": above, "d200": round((float(c.iloc[-1]) / ma200 - 1) * 100, 1), "r20": round(r20 * 100, 1),
             "day": round(d1 * 100, 2), "vol": round(vol * 100), "down_day": d1 <= -0.005}
 
@@ -1514,7 +1515,7 @@ PAGE = r"""<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
 body{margin:0;background:radial-gradient(1100px 520px at 85% -10%,#13243b 0,transparent 60%),var(--bg);color:var(--tx);font-family:"Segoe UI",Heebo,Arial,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
 .top{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 24px;background:rgba(9,13,19,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)}
 .brand{font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px}.brand small{color:var(--mu);font-weight:500;font-size:12px}
-.live{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--g);font-weight:700}
+.live{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--g);font-weight:700}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--g);animation:p 1.6s infinite}
 @keyframes p{0%{box-shadow:0 0 0 0 rgba(52,211,122,.6)}70%,100%{box-shadow:0 0 0 7px rgba(52,211,122,0)}}
 form{display:flex;gap:6px}
@@ -1593,7 +1594,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 @media(max-width:700px){
  .top{position:static;padding:8px 12px}
  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}
- .tabs button{flex:none;white-space:nowrap;padding:10px 14px}
+ .tabs button{flex:1 0 auto;white-space:nowrap;padding:10px 7px;min-height:44px}
  .two{grid-template-columns:minmax(0,1fr)!important}
  #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(9,13,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
  #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1609,11 +1610,12 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  .card{padding:16px 14px}
  button,a,.shd{touch-action:manipulation}
 }
-.pst{display:inline-block;font-size:11px;padding:1px 6px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);margin-inline-start:4px;white-space:nowrap}.pst.ok{color:var(--g);border-color:rgba(52,211,122,.35)}.bprob{margin:-4px 0 10px;font-size:14px;line-height:1.6}
+.pst{display:inline-block;font-size:12px;padding:1px 6px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);margin-inline-start:4px;white-space:nowrap}.pst.ok{color:var(--g);border-color:rgba(52,211,122,.35)}.bprob{margin:-4px 0 10px;font-size:14px;line-height:1.6}
 .pline{margin:2px 0 12px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:rgba(255,255,255,.02);font-size:14px;line-height:1.7}.pline a{color:var(--b);white-space:nowrap}
-.shd{cursor:pointer;-webkit-tap-highlight-color:transparent}
-.shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
-.col{padding-bottom:12px}.col>*:not(.shd){display:none!important}.col .shd h2::after{content:' ◂ לחץ לפתיחה';font-weight:400}
+.shd{cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:44px}
+h2.shd::after,.shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
+.col{padding-bottom:12px}.col>*:not(.shd){display:none!important}.col .shd *:not(h2):not(:has(h2)):not(h2 *){display:none!important}
+.col h2.shd::after,.col .shd h2::after{content:' ◂ לחץ לפתיחה';font-weight:400}
 .shd h2:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}
 </style></head><body>
 <div class="top">
@@ -1640,7 +1642,7 @@ const BARMIN={'1H':60,'15m':15};
 function hlab(tf,h){if(tf=='1D')return h==1?'מחר':`בעוד ${h} ימים`;const m=h*BARMIN[tf];return m<60?`בעוד ${m} דקות`:(m==60?'בעוד שעה':`בעוד ${m/60} שעות`)}
 let pc,qc,cc,timer;
 const sg=x=>x>0?'+':'';
-const N=s=>String(s).replace(/([+\-−]?\$?\d[\d,]*\.?\d*%?)/g,'<bdi dir="ltr">$1</bdi>');
+const N=s=>String(s).replace(/(\d{4}-\d\d-\d\d|\d+\/\d+|[+\-−]?\$?\d[\d,]*\.?\d*%?(?:\s?[–-]\s?[+\-−]?\$?\d[\d,]*\.?\d*%?)?)/g,'<bdi dir="ltr">$1</bdi>');
 function seg(arr,key){return `<div class="seg">`+arr.map(([v,l])=>`<button class="${S[key]==v?'on':''}" onclick="S.${key}=${v};localStorage.${key}=${v};load()">${l}</button>`).join('')+`</div>`}
 $('chips').innerHTML=['AAPL','NVDA','TSLA','MSFT','AMZN','META','SPY','QQQ'].map(s=>`<button onclick="S.sym='${s}';load()">${s}</button>`).join('');
 function go(e){e.preventDefault();const v=$('sym').value.trim().toUpperCase();if(!TICK.test(v)){$('sym').value=S.sym;return}S.sym=v;load()}
@@ -1809,7 +1811,7 @@ function planHTML(c){
    <div class="kt"><span>סטופ (יציאה בהפסד)</span><b class="dn">${D(stop)}</b><i>${pct((stop/P-1)*100)} · ${why}</i></div>
    <div class="kt"><span>יעד 1</span><b class="up">${D(t1)}</b><i>${pct((t1/P-1)*100)} · ${tl?'הרמה הראשונה בדרך: '+tl[0]:'אין רמה בדרך: פי 2 מהסיכון'}</i></div>
    <div class="kt"><span>יעד 2</span><b class="up">${D(t2)}</b><i>${pct((t2/P-1)*100)} · ${t2l?t2l[0]:'אין רמה בדרך, לפי יחס'}</i></div>
-   <div class="kt"><span>סיכון : סיכוי</span><b class="${rrTone[0]}"><bdi dir="ltr">1 : ${f(rr,1)}</bdi></b><i>${rrTone[1]} · כדי להרוויח צריך שהיעד יגיע ראשון ביותר מ-${N(f(be*100,0)+'%')} מהפעמים</i></div>
+   <div class="kt"><span>הפסד : רווח</span><b class="${rrTone[0]}"><bdi dir="ltr">1 : ${f(rr,1)}</bdi></b><i>${rrTone[1]} · כדי להרוויח צריך שהיעד יגיע ראשון ביותר מ-${N(f(be*100,0)+'%')} מהפעמים</i></div>
    <div class="kt"><span>בעבר: היעד הגיע לפני הסטופ</span><b class="${ht&&ht.pw!=null?(ht.pw>be?'up':'dn'):''}">${ht&&ht.pw!=null?N(f(ht.pw*100,0)+'%'):'--'}</b><i>${ht?`מתוך העסקאות שהגיעו לאחד מהשניים · ב-${N(f(ht.pn*100,0)+'%')} אף אחד לא נגע תוך ${NH} ימים`:'פחות מ-10 חלונות בלתי-תלויים: אין מספיק היסטוריה'}</i></div>
    <div class="kt"><span>תוחלת לפי ההיסטוריה</span><b class="${evTone[0]}">${ht?N(sg(ht.ev)+f(ht.ev,2)+'R'):'--'}</b><i>${evTone[1]}${ht?` · טווח ${N(sg(ht.lo)+f(ht.lo,2))} עד ${N(sg(ht.hi)+f(ht.hi,2))}R · ${evTone[2]}`:''}</i></div>
    <div class="kt"><span>כמה מניות</span><b>${N(sh.toLocaleString())}</b><i>${N('$'+Math.round(pos).toLocaleString())} = ${N(f(pos/acct*100,0)+'%')} מהתיק</i></div>
@@ -1842,8 +1844,8 @@ function planLine(c){
   let q;try{q=planCalc(c)}catch(e){return ''}
   const D=x=>N('$'+f(x,2)),go=`<a href="#plan" onclick="event.preventDefault();const p=$('plan');p.classList.remove('col');p.scrollIntoView({behavior:'smooth'})">לתוכנית המלאה</a>`;
   if(q.dir==0){const u=q.above[0],d=q.below[0];return `<div class="pline"><b>אין כניסה עכשיו.</b> ${u?`קנייה רק מעל ${D(u[1])}`:''}${u&&d?' · ':''}${d?`אזהרה מתחת ל-${D(d[1])}`:''} · ${go}</div>`}
-  const ev=!q.ht?'':(q.ht.lo>0?'<span class="up">חיובית</span>':(q.ht.hi<0?'<span class="dn">שלילית</span>':'לא ברורה'));
-  return `<div class="pline"><b>${q.dir>0?'קנייה':'מכירה'} לפי הספר:</b> כניסה ${D(q.P)} · סטופ <span class="dn">${D(q.stop)}</span> · יעד <span class="up">${D(q.t1)}</span>${ev?` · תוחלת בעבר: ${ev}`:''} · ${go}</div>`;
+  const ev=!q.ht?'':(q.ht.lo>0?'<span class="up">השתלם</span>':(q.ht.hi<0?'<span class="dn">לא השתלם</span>':'לא ברור שהשתלם'));
+  return `<div class="pline"><b>${q.dir>0?'קנייה':'מכירה בחסר'} לפי הספר:</b> ${q.dir>0?'קונים':'מוכרים'} ב-${D(q.P)} · יוצאים בהפסד ב-<span class="dn">${D(q.stop)}</span> · ברווח ב-<span class="up">${D(q.t1)}</span>${ev?` · בעבר: ${ev}`:''} · ${go}</div>`;
 }
 function renderSum(a,b,c){
   const base=a.stats.base_rate,up=a.now?a.now.up:null,tilt=up==null?0:up-base;
@@ -1872,17 +1874,17 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
     <div class="t"><span class="badge">${lv=='up'?'▲':(lv=='down'?'▼':'⚖')}</span>${line}</div>
     ${mt?`<div class="mtf"><span class="${mt.weekly>=0.6?'up':(mt.weekly<=-0.6?'dn':'mut')}">שבועי ${mt.weekly>=0.6?'▲':(mt.weekly<=-0.6?'▼':'◆')}</span><span class="${mt.daily>=0.6?'up':(mt.daily<=-0.6?'dn':'mut')}">יומי ${mt.daily>=0.6?'▲':(mt.daily<=-0.6?'▼':'◆')}</span><em>${mt.align}</em></div>`:''}
     ${earnSoon?`<div class="earnw">⚠ דוח רבעוני ${nw.earn_src=='finnhub'?'':'משוער '}${nw.days_to==0?'היום':(nw.days_to==1?'מחר':'בעוד '+N(nw.days_to)+' ימי מסחר')} (${N(nw.next_earn)}${nw.earn_src=='finnhub'?', לפי לוח הדוחות של Finnhub':', הערכה'}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
-    <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון משוקלל ${N(sg(score)+f(score*100,0))} מתוך ±100 <span class="pst">לפי הספר · לא הוכח סטטיסטית</span> · לא ייעוץ השקעות</div>
-    ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של <bdi>${S.sym}</bdi>: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(טווח ביטחון ${N(f(bp.ci[0]*100,0)+'%')}–${N(f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
+    <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון ${N(sg(score)+f(score*100,0))} מתוך ±100, לפי ספרי ניתוח טכני. <b>עוד לא הוכח שהוא חוזה את העתיד</b>: זה תיאור, לא המלצה ולא ייעוץ השקעות.</div>
+    ${bp?`<div class="bprob">סיכוי לעלייה תוך 5 ימי מסחר לפי ההיסטוריה של <bdi>${S.sym}</bdi>: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(בערך בין ${N(f(bp.ci[0]*100,0)+'%'+'–'+f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
     ${planLine(c)}
     ${best&&best.s>=0.25?`<div class="up" style="margin-bottom:4px">▲ הנקודה החזקה ביותר: <b>${best.n}</b> (${N(best.v)})</div>`:''}${worst&&worst.s<=-0.25?`<div class="dn">▼ הנקודה החלשה ביותר: <b>${worst.n}</b> (${N(worst.v)})</div>`:''}</div>
-   <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div>${bp?`<div class="big2">${N(f(bp.p_final*100,0)+'%')}</div><div class="mut">לפי ההיסטוריה של המניה · טווח ${N(f(bp.ci[0]*100,0))}–${N(f(bp.ci[1]*100,0)+'%')}</div><div class="mut" style="font-size:12px;margin-top:4px">מודל ניסיוני: ${up==null?'--':N(f(up)+'%')} (לא עבר בדיקה)</div>`:`<div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div>`}</div>
+   <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div>${bp?`<div class="big2">${N(f(bp.p_final*100,0)+'%')}</div><div class="mut">לפי ההיסטוריה של המניה · טווח ${N(f(bp.ci[0]*100,0)+'–'+f(bp.ci[1]*100,0)+'%')}</div><div class="mut" style="font-size:12px;margin-top:4px">מודל ניסיוני: ${up==null?'--':N(f(up)+'%')} (לא עבר בדיקה)</div>`:`<div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div>`}</div>
    <div class="card tile" style="grid-area:q"><div class="eyebrow">סיכוי לעלייה בעוד 12 חודשים</div><div class="big2">${f12?N(f12.up+'%'):'--'}</div><div class="mut">תדירות בעבר של המניה${mb!=null?` · השוק ${N(mb+'%')}`:''}</div></div>
-   <div class="card tile" style="grid-area:m"><div class="eyebrow">מצב השוק (SPY)</div><div class="big2" style="font-size:22px">${mk?mk.state:'--'}</div><div class="mut">${mk?`${N(sg(mk.day)+f(mk.day,2)+'%')} היום · ${N(sg(mk.d200)+f(mk.d200,1)+'%')} מול ממוצע 200`:''}</div>${c.regime&&c.regime.history&&c.regime.history.up_rate?`<div class="mut" style="margin-top:6px;font-size:12px">${c.regime.label}: בעבר (2022–2024) ${N(c.regime.history.up_rate['5'].rate+'%')} מהמניות עלו ב-5 ימים (${N(c.regime.history.n_days)} ימים בלבד)</div>`:''}</div>
+   <div class="card tile" style="grid-area:m"><div class="eyebrow">מצב השוק (SPY)</div><div class="big2" style="font-size:22px">${mk?mk.state:'--'}</div><div class="mut">${mk?`${N(sg(mk.day)+f(mk.day,2)+'%')} היום · ${N(sg(mk.d200)+f(mk.d200,1)+'%')} מול ממוצע 200`:''}</div>${c.regime&&c.regime.history&&c.regime.history.up_rate?`<div class="mut" style="margin-top:6px;font-size:12px">${c.regime.label}: בעבר (${N('2022–2024')}) ${N(c.regime.history.up_rate['5'].rate+'%')} מהמניות עלו ב-5 ימים (${N(c.regime.history.n_days)} ימים בלבד)</div>`:''}</div>
   </section>
   ${spHTML(c.sp)}
   <section class="card sec" id="plan">${planHTML(c)}</section>
-  <section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>${S.sym}: מחיר ומחוונים</h2><p class="sub" style="margin:0">נרות יומיים, ממוצעים נעים, נפח יחסי, RSI ו-MACD. עמוד עם העכבר על יום לפרטים.</p></div>
+  <section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>${S.sym}: מחיר ומחוונים</h2><p class="sub" style="margin:0">נרות יומיים, ממוצעים נעים, נפח יחסי, RSI ו-MACD. הקש (או עמוד עם העכבר) על יום לפרטים.</p></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg">${ranges.map(([d,l])=>`<button class="${S.sdays==d?'on':''}" onclick="setRange(${d})">${l}</button>`).join('')}</div>
    <div class="seg"><button class="${SC.ma?'on':''}" onclick="toggleSC('ma')">ממוצעים</button><button class="${SC.bb?'on':''}" onclick="toggleSC('bb')">בולינגר</button><button class="${SC.spy?'on':''}" onclick="toggleSC('spy')">מול SPY</button><button class="${SC.vp?'on':''}" onclick="toggleSC('vp')">פרופיל נפח</button></div></div></div>
    <div style="height:340px;position:relative;margin-top:10px"><canvas id="d1"></canvas></div>
@@ -2062,7 +2064,8 @@ function renderScan(r){
    ${lh&&lh.quintiles?`<table style="margin-top:12px"><tr><th>חמישון נטייה (1 = חלש, 5 = חזק)</th><th>עלו בפועל</th><th>תשואה עודפת על השוק</th><th>n</th></tr>${lh.quintiles.map(q=>`<tr><td>${q.q+1}</td><td>${N(q.up+'%')}</td><td class="${q.ex>=0?'up':'dn'}">${N(sg(q.ex)+q.ex+'%')}</td><td class="mut">${N(q.n)}</td></tr>`).join('')}</table>
    <div class="caution">אם הדירוג עובד, החמישון החזק (5) צריך להיות עקבית מעל החלש (1). כל עוד יש פחות מכמה עשרות ימי מסחר, זה רעש.</div>`:`<div class="caution">עדיין אין תחזיות שהאופק שלהן עבר. הרישום מתחיל אחרי הסגירה הקרובה, והתוצאות הראשונות מופיעות אחרי ${h} ימי מסחר. השרת צריך להיות פתוח אחרי הסגירה (16:20 שעון ניו יורק) כדי לרשום.</div>`}</section>`;
 }
-function fail(e){$('st').textContent=e;$('app').innerHTML=`<div class="msg">${e}</div>`;timer=setTimeout(load,5000)}
+function fail(e){$('st').textContent=e;$('app').innerHTML=`<div class="msg">${e}</div>`;
+  if(!/לא נמצאת|לא זמין|אין נתוני|שגויה/.test(String(e)))timer=setTimeout(load,15000)}  // retry only what can heal by itself
 function gauge(p,base){
   const L=Math.PI*90,col=p>=base+2?'#34d37a':(p<=base-2?'#ff6b6b':'#5aa2ff');
   const th=Math.PI*(1-base/100),bx=100+98*Math.cos(th),by=104-98*Math.sin(th),bx2=100+78*Math.cos(th),by2=104-78*Math.sin(th);
@@ -2092,7 +2095,7 @@ function renderShort(r){
   </section>
   ${r.note?`<div class="caution" style="margin:0 0 14px">${r.note}</div>`:''}
   <section class="card sec"><h2>מחיר וסיכוי לעלייה לאורך זמן</h2>
-   <p class="sub">למעלה: המחיר עם ממוצעים נעים (50 ו-200 יום). למטה: האחוז שהמערכת הייתה נותנת בכל יום, ממודל שלא ראה את העתיד. עמוד עם העכבר על יום כדי לראות עלייה וירידה באחוזים.</p>
+   <p class="sub">למעלה: המחיר עם ממוצעים נעים (50 ו-200 יום). למטה: האחוז שהמערכת הייתה נותנת בכל יום, ממודל שלא ראה את העתיד. הקש (או עמוד עם העכבר) על יום כדי לראות עלייה וירידה באחוזים.</p>
    <div style="height:290px;position:relative"><canvas id="pc"></canvas></div>
    <div style="height:180px;position:relative;margin-top:6px"><canvas id="qc"></canvas></div></section>
   <section class="two">
@@ -2111,7 +2114,7 @@ function renderShort(r){
    <div class="rel"><div class="stats">
      <div class="stat"><b>${t.auc}</b><span>AUC: היכולת להפריד ימים טובים מרעים. 0.50 = הטלת מטבע, 0.60 ומעלה = יתרון ממשי</span></div>
      <div class="stat"><b>${N(f(r.verdict?r.verdict.skill:0,2)+'%')}</b><span>שיפור מול "תמיד ${t.base_rate}%". אפס או שלילי = לא יותר טוב מניחוש לפי הממוצע</span></div>
-     <div class="stat"><b>${N(t.pmin+'%')}–${N(t.pmax+'%')}</b><span>טווח האחוזים שהמודל נותן בפועל</span></div>
+     <div class="stat"><b>${N(t.pmin+'%'+'–'+t.pmax+'%')}</b><span>טווח האחוזים שהמודל נותן בפועל</span></div>
      <div class="stat"><b>${t.base_rate}%</b><span>שיעור הבסיס: באיזה אחוז מהמקרים מניה עלתה באופק הזה, בלי שום מודל</span></div></div>
     <div><div style="height:220px"><canvas id="cc"></canvas></div><p class="note" style="margin-top:6px">גרף כיול: אופקי = מה שהמערכת אמרה, אנכי = מה שקרה. נקודות על האלכסון = המערכת אומרת אמת.</p></div></div>
    <div class="warn"><b>חשוב לדעת:</b> סיכוי גבוה אינו רווח, אין כאן עמלות והחלקה. הנתונים: Sharadar (היסטוריה עד 24.8.2026), Alpaca SIP כלל השוק (נרות יומיים מאז, בעיכוב 15 דקות) ו-Alpaca IEX (מחיר חי). רק מניות נזילות שקיימות היום (הטיית הישרדות), חלון של 5 שנים ומשטר שוק אחד. סביבת נייר בלבד, אין כאן פקודות מסחר ואין כאן ייעוץ השקעות.</div></section>`;
