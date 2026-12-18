@@ -206,3 +206,10 @@ def test_page_formatter_has_no_negative_zero():
     code = "const " + page[i:j] + "\nconsole.log(JSON.stringify([f(-0.04),f(-0.04,2),f(-0.4),f(0.04),f(null)]))"
     out = subprocess.run([NODE], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert json.loads(out.stdout) == ["0.0", "-0.04", "-0.4", "0.0", "--"]
+
+
+def test_clip_treats_missing_as_no_information():
+    import math
+    import app
+    assert app._cl(float("nan"), 3) == 0.0 and app._cl(None, 3) == 0.0
+    assert app._cl(6, 3) == 1.0 and app._cl(-1.5, 3) == -0.5 and not math.isnan(app._cl(0.0, 3))

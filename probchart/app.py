@@ -425,11 +425,11 @@ def tech_analysis(df, h):
             f"המחיר {'מעל' if d > 0 else 'מתחת ל'}ממוצע 200 יום והממוצע עצמו {'עולה' if slope > 0 else 'יורד'} — מגמה ארוכה {'חיובית' if tone == 'bull' else ('שלילית' if tone == 'bear' else 'מעורבת')}.")
     if not np.isnan(sma50.iloc[-1]):
         d50 = last / sma50.iloc[-1] - 1
-        add("מגמה", "מחיר מול ממוצע 50", f"{d50*100:+.1f}%", "bull" if d50 > 0 else "bear",
+        add("מגמה", "מחיר מול ממוצע 50", f"{d50*100:+.1f}%", "bull" if d50 > 0 else ("bear" if d50 < 0 else "neutral"),
             f"המחיר {'מעל' if d50 > 0 else 'מתחת ל'}ממוצע 50 יום — המגמה הבינונית {'חיובית' if d50 > 0 else 'שלילית'}.")
     if not (np.isnan(sma50.iloc[-1]) or np.isnan(sma200.iloc[-1])):
         gc = sma50.iloc[-1] > sma200.iloc[-1]
-        add("מגמה", "ממוצע 50 מול 200", "מעל" if gc else "מתחת", "bull" if gc else "bear",
+        add("מגמה", "ממוצע 50 מול 200", "מעל" if gc else "מתחת", "bull" if gc else ("bear" if sma50.iloc[-1] < sma200.iloc[-1] else "neutral"),
             "'צלב זהב' (ממוצע קצר מעל הארוך)" if gc else "'צלב מוות' (ממוצע קצר מתחת לארוך)")
     delta = c.diff()
     up = delta.clip(lower=0).rolling(14).mean().iloc[-1]
@@ -448,9 +448,9 @@ def tech_analysis(df, h):
         f"{(last / w.max() - 1) * 100:+.1f}% משיא השנה, {(last / w.min() - 1) * 100:+.1f}% מהשפל")
     hi20, lo20 = c.iloc[-21:-1].max(), c.iloc[-21:-1].min()
     hi60, lo60 = c.iloc[-61:-1].max(), c.iloc[-61:-1].min()
-    add("תמיכה והתנגדות", "התנגדות קרובה (שיא 20/60 יום)", f"${hi20:.2f} / ${hi60:.2f}", "neutral",
+    add("תמיכה והתנגדות", "התנגדות קרובה (שיא סגירה 20/60 יום)", f"${hi20:.2f} / ${hi60:.2f}", "neutral",
         f"{(hi20 / last - 1) * 100:+.1f}% / {(hi60 / last - 1) * 100:+.1f}% מהמחיר")
-    add("תמיכה והתנגדות", "תמיכה קרובה (שפל 20/60 יום)", f"${lo20:.2f} / ${lo60:.2f}", "neutral",
+    add("תמיכה והתנגדות", "תמיכה קרובה (שפל סגירה 20/60 יום)", f"${lo20:.2f} / ${lo60:.2f}", "neutral",
         f"{(lo20 / last - 1) * 100:+.1f}% / {(lo60 / last - 1) * 100:+.1f}% מהמחיר")
     ret = c.pct_change()
     sig = float(ret.iloc[-60:].std())
@@ -530,7 +530,7 @@ def market_weather(mkt):
     vol = float(c.pct_change().iloc[-20:].std() * np.sqrt(252))
     above = float(c.iloc[-1]) > ma200
     state = "שוק עולה" if above and r20 > 0 else ("שוק יורד (מתחת לממוצע השנתי)" if (not above) and r20 < 0 else "שוק מעורב")
-    return {"state": state, "above200": above, "d200": round((float(c.iloc[-1]) / ma200 - 1) * 100, 1), "r20": round(r20 * 100, 1),
+    return {"state": state, "above200": above, "d200": round((float(c.iloc[-1]) / ma200 - 1) * 100, 1), "r20": round(r20 * 100, 1), "r20_up": r20 > 0, "r20_dn": r20 < 0,
             "day": round(d1 * 100, 2), "vol": round(vol * 100), "down_day": d1 <= -0.005}
 
 
@@ -1098,6 +1098,8 @@ def live_report():
 
 # ------------------------------------------------------------------ lean score ("by the book"), single source for UI + live log
 def _cl(x, m):
+    if x is None or not np.isfinite(x):  # min(1, nan) == 1 would turn a missing input fully bullish
+        return 0.0
     return max(-1.0, min(1.0, x / m))
 
 
@@ -1141,7 +1143,7 @@ def lean_from(a, b, c, nw):
                     "v": f"{vv['pos']} · דלתא {_f1(vv['delta_ratio'])}%", "d": "לפי הספר: מחיר מעל אזור הערך וקונים שולטים = חיובי. לא הוכח סטטיסטית, והדלתא קירוב"})
     mk = c.get("market") or a.get("market")
     if mk:
-        sig.append({"n": "מצב השוק (SPY)", "s": _cl((0.5 if mk["above200"] else -0.5) + (0.25 if mk["r20"] > 0 else -0.25)
+        sig.append({"n": "מצב השוק (SPY)", "s": _cl((0.5 if mk["above200"] else -0.5) + (0.25 if mk.get("r20_up", mk["r20"] > 0) else (-0.25 if mk.get("r20_dn", mk["r20"] < 0) else 0))
                                                    + (-0.25 if mk["day"] <= -0.5 else (0.25 if mk["day"] >= 0.5 else 0)), 1),
                     "w": 1, "v": f"{mk['state']} · היום {_f1(mk['day'], 2)}%", "d": "SPY מעל ממוצע 200" if mk["above200"] else "SPY מתחת לממוצע 200"})
     if b and b.get("fund"):
@@ -1827,7 +1829,7 @@ function planHTML(c){
    <div class="kt"><span>הפסד מקסימלי בסטופ</span><b class="dn">${N('$'+Math.round(loss).toLocaleString())}</b><i>${N(f(loss/acct*100,2)+'%')} מהתיק${loss/acct*100<risk-0.005?' · פחות מהסיכון שבחרת, כי אין בתיק כסף ליותר מניות':''}</i></div>
    <div class="kt"><span>הגדרות</span><i style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">תיק $<input id="pacct" type="number" inputmode="decimal" value="${acct}" style="width:90px;font-size:16px;padding:4px 6px;text-transform:none" onchange="setPlan()"> סיכון %<input id="prisk" type="number" inputmode="decimal" step="0.25" value="${risk}" style="width:64px;font-size:16px;padding:4px 6px" onchange="setPlan()"></i></div></div>
    ${rr<1.2&&dir*(E-stop)>0&&dir*(P-E)>0?`<div class="msg" style="text-align:right;margin-top:10px">כניסה טובה יותר לפי הספר: ${dir>0?'לחכות לירידה ל':'לחכות לעלייה ל'}<b>${D(E)}</b> (${pct((E/P-1)*100)}). שם, עם אותו סטופ ויעד, היחס הוא 1:2.</div>`:''}
-   ${c.lean.earn_soon?'<div class="earnw" style="margin-top:10px">⚠ דוח רבעוני צפוי בשבוע הקרוב: המחיר יכול לקפוץ מעבר לסטופ. לשקול להקטין כמות או לחכות לאחרי הדוח.</div>':''}
+   ${c.lean.earn_soon?'<div class="earnw" style="margin-top:10px">⚠ דוח רבעוני צפוי ב-7 ימי המסחר הקרובים: המחיר יכול לקפוץ מעבר לסטופ. לשקול להקטין כמות או לחכות לאחרי הדוח.</div>':''}
    <div class="caution" style="margin-top:10px">איך זה מחושב: הסטופ מעבר לתמיכה הקרובה (או ההתנגדות, במכירה) עם מרווח של חצי ATR, ובין 1 ל-4 ATR מהמחיר. יעד 1 הוא המכשול הראשון בכיוון העסקה (שם המחיר עלול להיעצר), ויעד 2 הרמה שאחריו. אם המכשול קרוב מהסטופ, העסקה לא כדאית לפי הספר. כמות המניות נקבעת כך שאם הסטופ נפגע תפסיד בדיוק את אחוז הסיכון שבחרת. מקובל 0.5%-2%.<br>"בעבר" ו"תוחלת": אותה עסקה (אותו מרחק באחוזים לסטופ וליעד) נבדקה על כל יום ב-${N((c.hx||c).c.length)} ימי המסחר האחרונים של ${S.sym}, עד ${NH} ימי מסחר. R = הסיכון שלך: <bdi dir="ltr">+1R</bdi> = הרווחת סכום שווה להפסד בסטופ. יום שבו נגעו גם בסטופ וגם ביעד נספר כסטופ, ופתיחה בפער מעבר לסטופ נספרת במחיר הפתיחה (הפסד גדול מ-1R). זו בדיקה על כל הימים, לא רק על ימים עם ציון דומה, והיא כוללת את המגמה של המניה בתקופה הזו, שלא בהכרח תימשך.</div>`;
 }
 function setPlan(){try{const a=+$('pacct').value,r=+$('prisk').value;if(a>0)localStorage.pacct=a;if(r>0&&r<=10)localStorage.prisk=r}catch(e){}if(PC)$('plan').innerHTML=planHTML(PC)}
