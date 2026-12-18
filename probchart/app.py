@@ -1621,7 +1621,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 h2.shd::after,.shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
 .col{padding-bottom:12px}.col>*:not(.shd){display:none!important}.col .shd *:not(h2):not(:has(h2)):not(h2 *){display:none!important}
 .col h2.shd::after,.col .shd h2::after{content:' ◂ לחץ לפתיחה';font-weight:400}
-.shd h2:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}
+.shd h2:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
 <div class="top">
  <div class="brand">📡 מכ״ם הסתברות <span class="live"><i></i>חי</span><small>נייר בלבד · לא ייעוץ השקעות</small></div>
