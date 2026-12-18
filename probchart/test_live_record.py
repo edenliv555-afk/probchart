@@ -122,3 +122,18 @@ def test_voided_prediction_day_is_excluded(A, tmp_path, monkeypatch):
     (tmp_path / "lean_outcomes.csv").unlink()
     (tmp_path / "lean_predictions_void.csv").write_text('date,reason\n2026-11-02,"after-hours price"\n', encoding="utf-8")
     assert list(A._lean_preds()["date"]) == ["2026-11-03"]
+
+
+def test_tech_panel_rsi_is_wilder_like_the_chart(A):
+    import numpy as np
+    rng = np.random.default_rng(1)
+    c = pd.Series(100 * np.exp(np.cumsum(rng.normal(0.004, 0.02, 300))), index=pd.bdate_range("2024-01-01", periods=300))
+    df = pd.DataFrame({"Open": c, "High": c * 1.01, "Low": c * 0.99, "Close": c, "Volume": 1e6})
+    d = c.diff()
+    g = d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]
+    l_ = (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]
+    out = A.tech_analysis(df, 5)
+    items = out[0] if isinstance(out, tuple) else out
+    items = items if isinstance(items, list) else items.get("items", [])
+    row = next(i for i in items if i["title"] == "RSI (14)")
+    assert row["value"] == f"{100 - 100 / (1 + g / l_):.0f}"

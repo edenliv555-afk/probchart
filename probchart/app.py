@@ -371,7 +371,7 @@ FEAT_INFO = {  # name: (Hebrew label, formatter, plain-language meaning)
     "r1": ("שינוי אתמול", lambda v: f"{v*100:+.1f}%", "התנועה של המניה ביום המסחר האחרון"),
     "r5": ("שינוי 5 ימים", lambda v: f"{v*100:+.1f}%", "התנועה בשבוע המסחר האחרון"),
     "r20": ("שינוי 20 ימים", lambda v: f"{v*100:+.1f}%", "התנועה בחודש המסחר האחרון"),
-    "rsi": ("RSI", lambda v: f"{v:.0f}", "מדד מומנטום 0–100. מעל 70 'קנוי יתר', מתחת ל-30 'מכור יתר'"),
+    "rsi": ("RSI פשוט (קלט המודל)", lambda v: f"{v:.0f}", "מדד מומנטום 0–100. מעל 70 'קנוי יתר', מתחת ל-30 'מכור יתר'"),
     "d200": ("מרחק מממוצע 200 יום", lambda v: f"{v*100:+.1f}%", "כמה המחיר מעל/מתחת לממוצע הארוך (מגמה כללית)"),
     "atr": ("תנודתיות יומית (ATR)", lambda v: f"{v*100:.1f}%", "כמה המניה זזה ביום רגיל"),
     "rng": ("מיקום בטווח 20 יום", lambda v: f"{v*100:.0f}% מהטווח", "0% = בתחתית חודש אחרון, 100% = בשיא"),
@@ -432,9 +432,9 @@ def tech_analysis(df, h):
         add("מגמה", "ממוצע 50 מול 200", "מעל" if gc else "מתחת", "bull" if gc else ("bear" if sma50.iloc[-1] < sma200.iloc[-1] else "neutral"),
             "'צלב זהב' (ממוצע קצר מעל הארוך)" if gc else "'צלב מוות' (ממוצע קצר מתחת לארוך)")
     delta = c.diff()
-    up = delta.clip(lower=0).rolling(14).mean().iloc[-1]
-    dn = (-delta.clip(upper=0)).rolling(14).mean().iloc[-1]
-    rsi = 100 - 100 / (1 + up / dn) if dn and not np.isnan(dn) else np.nan
+    _gw = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]  # Wilder RSI, same as the chart
+    _lw = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean().iloc[-1]
+    rsi = np.nan if np.isnan(_lw) else ((100.0 if _gw > 0 else 50.0) if _lw == 0 else 100 - 100 / (1 + _gw / _lw))
     if not np.isnan(rsi):
         tone = "bear" if rsi > 70 else ("bull" if rsi < 30 else "neutral")
         txt = "קנוי יתר — לפעמים מקדים תיקון" if rsi > 70 else ("מכור יתר — לפעמים מקדים קפיצה" if rsi < 30 else "באזור ניטרלי, אין קיצוניות")
@@ -1151,7 +1151,7 @@ def lean_from(a, b, c, nw):
                     "v": f"{b['score']}/100 · {b['tier']}", "d": "יחסית לכ-150 המניות הנזילות"})
     if b:
         f12 = next((h_ for h_ in b.get("hist", []) if h_.get("h") == "12 חודשים"), None)
-        sig.append({"n": "תמונת טווח ארוך", "s": ((0.7 if f12 and f12["up"] >= 70 else 0) if b.get("is_index") else _cl(b.get("pts", 0), 3)),
+        sig.append({"n": "תמונת טווח ארוך", "s": ((0.7 if f12 and f12["up"] >= 70 else 0) if b.get("is_index") else _cl(b.get("pts", 0) - {"גבוה": 1, "נמוך": -1}.get(b.get("tier"), 0), 3)),
                     "w": 1, "v": b.get("label", ""), "d": f"בעבר {f12['up']}% מחלונות ה-12 חודשים הסתיימו בעלייה" if f12 else ""})
     for x in sig:
         x["s"] = round(float(x["s"]), 3)
