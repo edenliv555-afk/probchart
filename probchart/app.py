@@ -1517,32 +1517,32 @@ PAGE = r"""<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <style>
-:root{--bg:#090d13;--s1:#101722;--s2:#151e2c;--bd:#222d3f;--bd2:#2d3b52;--tx:#e9eef5;--mu:#8593a6;--g:#34d37a;--r:#ff6b6b;--b:#5aa2ff;--a:#f5b942;--gy:#76849a}
+:root{--bg:#111315;--s1:#1a1d21;--s2:#1a1d21;--bd:#2a2e33;--bd2:#363b41;--tx:#e6e8eb;--mu:#9aa0a6;--g:#4cb782;--r:#e0695f;--b:#7da3d9;--a:#d4a548;--gy:#7a8088}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(1100px 520px at 85% -10%,#13243b 0,transparent 60%),var(--bg);color:var(--tx);font-family:"Segoe UI",Heebo,Arial,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
-.top{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 24px;background:rgba(9,13,19,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Heebo,Arial,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+.top{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 24px;background:rgba(17,19,21,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--bd)}
 .brand{font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px}.brand small{color:var(--mu);font-weight:500;font-size:12px}
 .live{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--g);font-weight:700}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--g);animation:p 1.6s infinite}
-@keyframes p{0%{box-shadow:0 0 0 0 rgba(52,211,122,.6)}70%,100%{box-shadow:0 0 0 7px rgba(52,211,122,0)}}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(76,183,130,.6)}70%,100%{box-shadow:0 0 0 7px rgba(76,183,130,0)}}
 form{display:flex;gap:6px}
 input{background:var(--s1);color:var(--tx);border:1px solid var(--bd2);border-radius:8px;padding:8px 12px;font-size:15px;width:120px;text-transform:uppercase;font-weight:700;outline:none}
 input:focus{border-color:var(--b)}
 button{font:inherit;cursor:pointer;border:1px solid var(--bd2);background:var(--s1);color:var(--tx);border-radius:8px;padding:7px 12px;transition:.15s}
 button:hover{border-color:var(--b)}
-button.pri{background:var(--b);border-color:var(--b);color:#04101f;font-weight:700}
+button.pri{background:var(--b);border-color:var(--b);color:#0f1114;font-weight:700}
 .chips{display:flex;gap:5px;flex-wrap:wrap}.chips button{padding:4px 9px;font-size:12.5px;color:var(--mu)}
 .seg{display:inline-flex;border:1px solid var(--bd2);border-radius:9px;overflow:hidden}.seg button{border:0;border-radius:0;background:transparent;color:var(--mu);padding:7px 13px;font-size:13px}
-.seg button.on{background:var(--b);color:#04101f;font-weight:700}
+.seg button.on{background:var(--b);color:#0f1114;font-weight:700}
 .mut{color:var(--mu);font-size:12.5px}
 .titlebar{max-width:1340px;margin:0 auto;padding:18px 24px 0;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between}
 .tk{font-size:30px;font-weight:800;letter-spacing:.5px}.tk span{font-size:14px;color:var(--mu);font-weight:500;margin-inline-start:10px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd);width:100%}
 .tabs button{border:0;border-radius:10px 10px 0 0;background:transparent;color:var(--mu);font-size:14.5px;padding:10px 18px;border-bottom:2px solid transparent}
-.tabs button.on{color:var(--tx);border-bottom-color:var(--b);background:rgba(90,162,255,.08);font-weight:700}
+.tabs button.on{color:var(--tx);border-bottom-color:var(--b);background:rgba(125,163,217,.08);font-weight:700}
 .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 main{max-width:1340px;margin:0 auto;padding:16px 24px 50px}
-.card{background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--bd);border-radius:14px;padding:18px 20px}
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:14px;padding:18px 20px}
 .eyebrow{font-size:11.5px;color:var(--mu);font-weight:700;letter-spacing:.6px;margin-bottom:8px}
 h2{font-size:16px;margin:0 0 4px;font-weight:700}.sub{font-size:13px;color:var(--mu);margin:0 0 12px;line-height:1.7}
 .hero{display:grid;grid-template-columns:1fr 1.55fr 1fr;gap:14px;margin-bottom:14px}.hero.hero-l{grid-template-columns:1.4fr 1fr}@media(max-width:700px){.hero.hero-l{grid-template-columns:minmax(0,1fr)}}.hero2{grid-template-columns:1.3fr 1fr}
@@ -1550,23 +1550,23 @@ h2{font-size:16px;margin:0 0 4px;font-weight:700}.sub{font-size:13px;color:var(-
 .pcts{display:flex;justify-content:center;gap:28px;margin-top:-6px}.pcts b{display:block;font-size:30px;line-height:1.1}.pcts span{font-size:12px;color:var(--mu)}
 .up{color:var(--g)}.dn{color:var(--r)}
 .verdict .t{font-size:22px;font-weight:800;margin:2px 0 8px;display:flex;align-items:center;gap:10px}
-.verdict ul{margin:0;padding:0 18px 0 0;font-size:13.8px;color:#cbd5e1}.verdict li{margin:6px 0}
+.verdict ul{margin:0;padding:0 18px 0 0;font-size:13.8px;color:#c9cdd2}.verdict li{margin:6px 0}
 .badge{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;font-size:17px}
-.lv-up{border-color:rgba(52,211,122,.5);background:linear-gradient(180deg,rgba(52,211,122,.11),var(--s1))}.lv-up .badge{background:rgba(52,211,122,.2);color:var(--g)}
-.lv-down{border-color:rgba(255,107,107,.5);background:linear-gradient(180deg,rgba(255,107,107,.11),var(--s1))}.lv-down .badge{background:rgba(255,107,107,.2);color:var(--r)}
-.lv-none{border-color:rgba(245,185,66,.45);background:linear-gradient(180deg,rgba(245,185,66,.08),var(--s1))}.lv-none .badge{background:rgba(245,185,66,.2);color:var(--a)}
-.lv-neutral .badge{background:rgba(90,162,255,.2);color:var(--b)}
+.lv-up{border-color:rgba(76,183,130,.5);background:linear-gradient(180deg,rgba(76,183,130,.11),var(--s1))}.lv-up .badge{background:rgba(76,183,130,.2);color:var(--g)}
+.lv-down{border-color:rgba(224,105,95,.5);background:linear-gradient(180deg,rgba(224,105,95,.11),var(--s1))}.lv-down .badge{background:rgba(224,105,95,.2);color:var(--r)}
+.lv-none{border-color:rgba(212,165,72,.45);background:linear-gradient(180deg,rgba(212,165,72,.08),var(--s1))}.lv-none .badge{background:rgba(212,165,72,.2);color:var(--a)}
+.lv-neutral .badge{background:rgba(125,163,217,.2);color:var(--b)}
 .price .big{font-size:36px;font-weight:800;line-height:1.1}
 .kv{display:flex;justify-content:space-between;font-size:12.8px;margin-top:9px;color:var(--mu);gap:8px;border-top:1px solid var(--bd);padding-top:9px}.kv b{color:var(--tx);font-weight:600}
 .sec{margin-bottom:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
 .reason{padding:10px 0;border-bottom:1px solid var(--bd)}.reason:last-child{border:0}
 .reason .row{display:flex;justify-content:space-between;gap:10px;font-size:14px}.reason .val{color:var(--mu)}
-.bar{direction:ltr;position:relative;height:7px;border-radius:4px;background:#0b111a;margin:7px 0 4px}
-.bar:before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#3a4a62}
+.bar{direction:ltr;position:relative;height:7px;border-radius:4px;background:#141619;margin:7px 0 4px}
+.bar:before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#3a3f45}
 .bar i{position:absolute;top:0;bottom:0;border-radius:4px}
 .d{font-size:12px;color:var(--mu)}.pp{font-weight:700;font-variant-numeric:tabular-nums}
-.meter{direction:ltr;position:relative;height:9px;border-radius:6px;background:linear-gradient(90deg,var(--r),#34415a 50%,var(--g));margin:12px 0 4px}
+.meter{direction:ltr;position:relative;height:9px;border-radius:6px;background:linear-gradient(90deg,var(--r),#3a3f45 50%,var(--g));margin:12px 0 4px}
 .meter i{position:absolute;top:-4px;width:4px;height:17px;border-radius:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.6)}
 .ml{display:flex;justify-content:space-between;font-size:11px;color:var(--mu);direction:ltr}
 .grp{font-size:11.5px;color:var(--b);font-weight:700;margin:14px 0 2px;letter-spacing:.4px}
@@ -1576,21 +1576,21 @@ h2{font-size:16px;margin:0 0 4px;font-weight:700}.sub{font-size:13px;color:var(-
 table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mu);font-weight:600;font-size:11.5px;text-align:right;padding:6px 8px;border-bottom:1px solid var(--bd2)}
 td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700}
-.pill.on{background:rgba(52,211,122,.18);color:var(--g)}.pill.off{background:rgba(118,132,154,.18);color:var(--gy)}
+.pill.on{background:rgba(76,183,130,.18);color:var(--g)}.pill.off{background:rgba(118,132,154,.18);color:var(--gy)}
 .rel{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
 .stat b{font-size:21px;display:block}.stat span{font-size:12px;color:var(--mu);line-height:1.5;display:block}
 .note{font-size:12.5px;color:var(--mu);line-height:1.75}
 .warn{margin-top:14px;padding:12px 14px;border:1px dashed var(--bd2);border-radius:12px;font-size:12.5px;color:var(--mu);line-height:1.8}
-.caution{padding:10px 14px;border-radius:10px;background:rgba(245,185,66,.08);border:1px solid rgba(245,185,66,.35);font-size:13px;color:#ecd9ae;line-height:1.7;margin-top:12px}
+.caution{padding:10px 14px;border-radius:10px;background:rgba(212,165,72,.08);border:1px solid rgba(212,165,72,.35);font-size:13px;color:#dccb9f;line-height:1.7;margin-top:12px}
 .msg{padding:34px;text-align:center;color:var(--mu)}
 .skeleton{height:120px;border-radius:14px;background:linear-gradient(90deg,var(--s1),var(--s2),var(--s1));background-size:200% 100%;animation:sk 1.4s infinite;margin-bottom:14px}@keyframes sk{to{background-position:-200% 0}}
-.pb{direction:ltr;height:6px;border-radius:4px;background:#0b111a;margin-top:5px;position:relative;overflow:hidden}.pb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.pb{direction:ltr;height:6px;border-radius:4px;background:#141619;margin-top:5px;position:relative;overflow:hidden}.pb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
 .fund{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px}.fi{padding:8px 0;border-bottom:1px solid var(--bd)}.fi .r{display:flex;justify-content:space-between;font-size:13.5px}.fi .r b{font-variant-numeric:tabular-nums}
 .big2{font-size:34px;font-weight:800;line-height:1.15}
 .dtop{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;grid-template-areas:"v p q m";gap:14px;margin-bottom:14px}.dtop.hasbp{grid-template-columns:1.8fr 1fr 1fr;grid-template-areas:"v q m"}.dtop.hasbp>[style*="grid-area:p"]{display:none}
 .tile .big2{font-size:34px;font-weight:800;margin:6px 0}
-.mtf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;font-size:13px}.mtf span{border:1px solid var(--bd,#222d3f);border-radius:6px;padding:2px 8px;font-weight:600}.mtf em{font-style:normal;color:var(--mut,#8b98ad)}.earnw{background:rgba(245,185,66,.12);border:1px solid rgba(245,185,66,.5);color:#f5b942;border-radius:8px;padding:6px 10px;margin:0 0 10px;font-size:13px}.news{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}.nwi{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05)}.nwi a{color:inherit;text-decoration:none;font-size:13.5px;display:block;text-align:left}.nwi a:hover{text-decoration:underline}.nwi .dot{margin-top:6px;flex:none}@media(max-width:1000px){.news{grid-template-columns:1fr}}.vpgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kt{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.mtf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;font-size:13px}.mtf span{border:1px solid var(--bd,#2a2e33);border-radius:6px;padding:2px 8px;font-weight:600}.mtf em{font-style:normal;color:var(--mut,#9aa0a6)}.earnw{background:rgba(212,165,72,.12);border:1px solid rgba(212,165,72,.5);color:#d4a548;border-radius:8px;padding:6px 10px;margin:0 0 10px;font-size:13px}.news{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}.nwi{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05)}.nwi a{color:inherit;text-decoration:none;font-size:13.5px;display:block;text-align:left}.nwi a:hover{text-decoration:underline}.nwi .dot{margin-top:6px;flex:none}@media(max-width:1000px){.news{grid-template-columns:1fr}}.vpgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kt{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .kt span{font-size:12px;color:var(--mu)}.kt b{font-size:18px}.kt i{font-size:11px;color:var(--mu);font-style:normal}
 .legend2{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px}.legend2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:6px}
 .sbar{position:relative;height:8px;width:120px;background:var(--bg);border-radius:4px;border:1px solid var(--bd)}.sbar i{position:absolute;top:0;bottom:0;border-radius:3px}
@@ -1603,7 +1603,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}
  .tabs button{flex:1 0 auto;white-space:nowrap;padding:10px 7px;min-height:44px}
  .two{grid-template-columns:minmax(0,1fr)!important}
- #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(9,13,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
+ #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(17,19,21,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
  #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
  #d1{-webkit-touch-callout:none}
  .dtop.hasbp{grid-template-areas:"v v" "q m"!important} .dtop .tile{padding:12px 12px}.dtop .tile .big2{font-size:26px;margin:2px 0}.dtop .tile .eyebrow{margin-bottom:4px} .rgh{display:none}.dtop.hasbp>[style*="grid-area:p"]{display:none}
@@ -1617,16 +1617,42 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  .card{padding:16px 14px}
  button,a,.shd{touch-action:manipulation}
 }
-.pst{display:inline-block;font-size:12px;padding:1px 6px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);margin-inline-start:4px;white-space:nowrap}.pst.ok{color:var(--g);border-color:rgba(52,211,122,.35)}.bprob{margin:-4px 0 10px;font-size:14px;line-height:1.6}
+.pst{display:inline-block;font-size:12px;padding:1px 6px;border-radius:8px;border:1px solid var(--bd);color:var(--mu);margin-inline-start:4px;white-space:nowrap}.pst.ok{color:var(--g);border-color:rgba(76,183,130,.35)}.bprob{margin:-4px 0 10px;font-size:14px;line-height:1.6}
 .pline{margin:2px 0 12px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:rgba(255,255,255,.02);font-size:14px;line-height:1.7}.pline a{color:var(--b);white-space:nowrap}
 .shd{cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:44px}
 h2.shd::after,.shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
 .col{padding-bottom:12px}.col>*:not(.shd){display:none!important}.col .shd *:not(h2):not(:has(h2)):not(h2 *){display:none!important}
 .col h2.shd::after,.col .shd h2::after{content:' ◂ לחץ לפתיחה';font-weight:400}
-.shd h2:focus-visible{outline:2px solid #5b8cff;outline-offset:2px}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.shd h2:focus-visible{outline:2px solid #7da3d9;outline-offset:2px}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+body{background:var(--bg)}.card{background:var(--s1)}.tk,.price .big,.big2,.brand,.verdict .t{font-weight:600}
+.live i{animation:none}.top{background:rgba(17,19,21,.96);backdrop-filter:none}
+.tabs button.on{background:transparent;border-bottom-color:var(--tx)}button.pri{background:var(--tx);border-color:var(--tx);color:var(--bg)}.seg button.on{background:var(--tx);color:var(--bg)}
+.hero1{padding:18px 18px 14px;margin-bottom:12px}.hero1.lv-up{border-color:rgba(76,183,130,.35)}.hero1.lv-down{border-color:rgba(224,105,95,.35)}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.vt{font-size:24px;font-weight:600;line-height:1.25}.lv-up .vt{color:var(--g)}.lv-down .vt{color:var(--r)}
+.vsc{font-size:17px;font-weight:600;padding:4px 12px;border-radius:8px;background:#23272c;font-variant-numeric:tabular-nums;white-space:nowrap}.lv-up .vsc{background:rgba(76,183,130,.14);color:var(--g)}.lv-down .vsc{background:rgba(224,105,95,.14);color:var(--r)}
+.smeter{direction:ltr;position:relative;height:6px;border-radius:3px;background:#23272c;margin:14px 0 4px}.smeter i{position:absolute;top:0;bottom:0;border-radius:3px}.smeter:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mu)}
+.sml{direction:ltr;display:flex;justify-content:space-between;font-size:11.5px;color:var(--mu)}
+.bpl{font-size:15px;margin-top:14px;line-height:1.6}.disc{font-size:12px;color:var(--mu);margin-top:4px}
+.why{margin-top:14px}.wh{font-size:14px;font-weight:600;margin-bottom:2px}.wr{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--bd);font-size:14px}.wr .mut{text-align:left}
+.mkl{font-size:13px;color:var(--mu);margin-top:10px}.hero1 .earnw{margin:10px 0 0}
+.grpt{font-size:13px;color:var(--mu);margin:22px 2px 8px;font-weight:600}
+.chd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ctg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.ctg button{font-size:12.5px;padding:5px 10px;color:var(--mu)}.ctg button.on{color:var(--tx);border-color:var(--mu)}
+main,.titlebar{max-width:880px}.lks{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.caution{background:transparent;border:0;border-top:1px solid var(--bd);border-radius:0;color:var(--mu);padding:10px 0 0;font-size:12.5px}.warn{border-style:solid;border-color:var(--bd)}
+.shd h2,h2.shd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2.shd::after,.shd h2::after{content:'⌄';color:var(--mu);font-size:16px;font-weight:400}
+.col h2.shd::after,.col .shd h2::after{content:'‹';font-size:18px}
+.sec.col{padding-top:6px;padding-bottom:6px;margin-bottom:8px}.col .shd{display:flex;align-items:center}.col .shd>*{flex:1}.col h2{margin:0}
+@media(max-width:700px){
+ .tabs{position:fixed;bottom:0;left:0;right:0;z-index:40;background:#16181b;border-top:1px solid var(--bd);border-bottom:0;padding:0 0 env(safe-area-inset-bottom);gap:0;overflow:visible}
+ .tabs button{flex:1 1 0;border-radius:0;border:0;border-top:2px solid transparent;min-height:56px;font-size:13.5px;padding:8px 2px;background:transparent}
+ .tabs button.on{border-top-color:var(--tx);border-bottom:0;background:transparent;color:var(--tx)}
+ body{padding-bottom:76px}.vt{font-size:22px}
+}
 </style></head><body>
 <div class="top">
- <div class="brand">📡 מכ״ם הסתברות <span class="live"><i></i>חי</span><small>נייר בלבד · לא ייעוץ השקעות</small></div>
+ <div class="brand">מכ״ם הסתברות <span class="live"><i></i>חי</span><small>נייר בלבד · לא ייעוץ השקעות</small></div>
  <form onsubmit="go(event)"><input id="sym" value="AAPL" autocomplete="off" spellcheck="false"><button class="pri">הצג</button></form>
  <div class="chips" id="chips"></div>
  <span id="st" class="mut"></span>
@@ -1656,7 +1682,7 @@ function go(e){e.preventDefault();const v=$('sym').value.trim().toUpperCase();if
 function setTab(t){S.tab=t;if($('mbar'))$('mbar').classList.remove('on');localStorage.tab=t;load()}
 function chrome(){
   $('sym').value=S.sym;localStorage.sym=S.sym;$('tk').innerHTML=S.sym;
-  $('tabs').innerHTML=[['sum','תמונה כוללת'],['short','טווח קצר · ימים'],['scan','סורק יומי'],['long','טווח ארוך · חודשים'],['live','מעקב חי על הציון'],['about','על המערכת ובדיקות']].map(([k,l])=>`<button class="${S.tab==k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('');
+  $('tabs').innerHTML=[['sum','מניה'],['scan','כל המניות'],['live','מעקב'],['about','מידע']].map(([k,l])=>`<button class="${S.tab==k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('');
   if(!HZT[S.tf].some(x=>x[0]==S.h))S.h=HZT[S.tf][1][0];
   if(!DZT[S.tf].some(x=>x[0]==S.days))S.days=DZT[S.tf][1][0];
   const tfs=`<div class="seg">`+TF.map(([v,l])=>`<button class="${S.tf==v?'on':''}" onclick="S.tf='${v}';localStorage.tf='${v}';load()">${l}</button>`).join('')+`</div>`;
@@ -1675,7 +1701,7 @@ async function load(){
   else{r=await api(`/api/long?symbol=${encodeURIComponent(S.sym)}`);
     if(r.error){fail(r.error);return}renderLong(r);$('st').textContent='תיאור של העבר, לא תחזית'}
 }
-let DC=[],SC={bb:true,spy:false,ma:true,vp:true},VP=null;
+let DC=[],SC={bb:false,spy:false,ma:true,vp:false},VP=null;
 async function loadSum(){
   const r=await api(`/api/summary?symbol=${encodeURIComponent(S.sym)}&days=${S.sdays}`);
   if(r.error){fail(r.error);return}
@@ -1737,17 +1763,17 @@ async function loadLean(){
 const COLDEF=['סיכוי לעלייה לפי ההיסטוריה','תוכנית עסקה לפי הספר','המספרים המרכזיים','איך הציון הכולל מורכב','מה אומר הגרף','חדשות ודוחות','למה המספרים','פרופיל נפח','תבניות בגרף','מה אומרים הדוחות'];
 function mobileEnhance(c){
   const phone=matchMedia('(max-width:700px)').matches;
-  let st={};try{st=JSON.parse(localStorage.colst||'{}')}catch(e){}
-  for(const sec of document.querySelectorAll('#app > section.sec, #app > section.two > .card')){
+  let st={};try{st=JSON.parse(localStorage.colst2||'{}')}catch(e){}
+  for(const sec of document.querySelectorAll('#app > section.sec:not(.fix), #app > section.two > .card')){
     const h=sec.querySelector('h2');if(!h)continue;
     let hd=h;while(hd.parentElement&&hd.parentElement!==sec)hd=hd.parentElement;
     hd.classList.add('shd');
     const key=h.textContent.replace(S.sym,'').replace(/^[:\s]+/,'').slice(0,22);
-    const col=key in st?st[key]:COLDEF.some(k=>key.startsWith(k.slice(0,22)));
+    const col=key in st?st[key]:true;
     sec.classList.toggle('col',col);
     h.tabIndex=0;h.setAttribute('role','button');h.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();h.click()}};
-    h.onclick=e=>{e.stopPropagation();const now=!sec.classList.contains('col');sec.classList.toggle('col',now);st[key]=now;try{localStorage.colst=JSON.stringify(st)}catch(_){}
-      if(!now)window.dispatchEvent(new Event('resize'))};
+    h.onclick=e=>{e.stopPropagation();const now=!sec.classList.contains('col');sec.classList.toggle('col',now);st[key]=now;try{localStorage.colst2=JSON.stringify(st)}catch(_){}
+      if(!now){window.dispatchEvent(new Event('resize'));if(DC[0])DC[0].draw()}};
   }
   if(!phone){const b=$('mbar');if(b)b.classList.remove('on');return}
   let bar=$('mbar');if(!bar){bar=document.createElement('div');bar.id='mbar';document.body.appendChild(bar)}
@@ -1866,7 +1892,7 @@ function renderSum(a,b,c){
   const bp=(c.sp&&!c.sp.error&&c.sp.h&&c.sp.h['5']&&!c.sp.h['5'].error&&c.sp.h['5'].ci)?c.sp.h['5']:null;
   const line=score>=0.45?'נטייה חזקה לקנייה':(score>=0.2?'נטייה לקנייה':(score<=-0.45?'נטייה חזקה למכירה':(score<=-0.2?'נטייה למכירה':'ניטרלי: להחזיק / לחכות')));
   const lv=score>=0.2?'up':(score<=-0.2?'down':'none');
-  const ranked=[...sig].sort((x,y)=>y.w*y.s-x.w*x.s),best=ranked[0],worst=ranked[ranked.length-1];
+  const why=sig.filter(x=>Math.abs(x.s)>=0.25).sort((x,y)=>y.w*Math.abs(y.s)-x.w*Math.abs(x.s)).slice(0,3);
   const tech=a.tech.filter(t=>t.tone!='neutral').slice(0,5);
   let strong=[],weak=[];
   if(b&&b.fund){const sc=b.fund.items.filter(i=>i.v!=null&&i.good!='val'&&i.pct!=null).map(i=>({k:i.k,s:i.good=='low'?100-i.pct:i.pct}));
@@ -1879,34 +1905,29 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
   const ranges=[[90,'3 חודשים'],[180,'חצי שנה'],[365,'שנה'],[1095,'3 שנים']];
   $('tk').innerHTML=`${S.sym}<span>${N('$'+f(c.price,2))} · <b class="${c.chg>=0?'up':'dn'}">${N(sg(c.chg)+f(c.chg,2)+'%')}</b></span>`;
   $('app').innerHTML=`
-  <section class="dtop${bp?' hasbp':''}">
-   <div class="card verdict lv-${lv}" style="grid-area:v"><div class="eyebrow">לפי הנתונים, ברגע הזה</div>
-    ${c.lag>0?`<div class="earnw">⚠ הנתון האחרון של ${N(S.sym)} הוא מ-${N(c.last_bar)}, ${c.lag==1?'יום מסחר אחד':N(c.lag)+' ימי מסחר'} לפני השוק (אולי המסחר בה הופסק). הניתוח לא עדכני.</div>`:''}
-    <div class="t"><span class="badge">${lv=='up'?'▲':(lv=='down'?'▼':'⚖')}</span>${line}</div>
-    ${mt?`<div class="mtf"><span class="${mt.weekly>=0.6?'up':(mt.weekly<=-0.6?'dn':'mut')}">שבועי ${mt.weekly>=0.6?'▲':(mt.weekly<=-0.6?'▼':'◆')}</span><span class="${mt.daily>=0.6?'up':(mt.daily<=-0.6?'dn':'mut')}">יומי ${mt.daily>=0.6?'▲':(mt.daily<=-0.6?'▼':'◆')}</span><em>${mt.align}</em></div>`:''}
-    ${earnSoon?`<div class="earnw">⚠ דוח רבעוני ${nw.earn_src=='finnhub'?'':'משוער '}${nw.days_to==0?'היום':(nw.days_to==1?'מחר':'בעוד '+N(nw.days_to)+' ימי מסחר')} (${N(nw.next_earn)}${nw.earn_src=='finnhub'?', לפי לוח הדוחות של Finnhub':', הערכה'}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
-    <div class="mut" style="margin:-4px 0 10px;font-size:13px">ציון <b>${N(sg(score)+f(score*100,0))}</b> מתוך ±100 לפי ספרי ניתוח טכני · <b>לא הוכח שהוא חוזה</b> · תיאור, לא ייעוץ</div>
-    ${bp?`<div class="bprob">לפי העבר של <bdi>${S.sym}</bdi>, סיכוי לעלייה תוך 5 ימי מסחר: <b>${N(f(bp.p_final*100,0)+'%')}</b> <span class="mut">(בערך ${N(f(bp.ci[0]*100,0)+'%'+'–'+f(bp.ci[1]*100,0)+'%')})</span> <span class="pst ok">נבדק: אף מודל אחר לא עקף אותו</span></div>`:''}
-    ${planLine(c)}
-    ${best&&best.s>=0.25?`<div class="up" style="margin-bottom:4px">▲ הנקודה החזקה ביותר: <b>${best.n}</b> (${N(best.v)})</div>`:''}${worst&&worst.s<=-0.25?`<div class="dn">▼ הנקודה החלשה ביותר: <b>${worst.n}</b> (${N(worst.v)})</div>`:''}</div>
-   <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div>${bp?`<div class="big2">${N(f(bp.p_final*100,0)+'%')}</div><div class="mut">לפי ההיסטוריה של המניה · טווח ${N(f(bp.ci[0]*100,0)+'–'+f(bp.ci[1]*100,0)+'%')}</div><div class="mut" style="font-size:12px;margin-top:4px">מודל ניסיוני: ${up==null?'--':N(f(up)+'%')} (לא עבר בדיקה)</div>`:`<div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div>`}</div>
-   <div class="card tile" style="grid-area:q"><div class="eyebrow">בעבר: עלתה תוך 12 חודשים</div><div class="big2">${f12?N(f12.up+'%'):'--'}</div><div class="mut">מהפעמים${mb!=null?` · השוק ${N(mb+'%')}`:''} · תקופה אחת בשוק, לא תחזית</div></div>
-   <div class="card tile" style="grid-area:m"><div class="eyebrow">מצב השוק (SPY)</div><div class="big2" style="font-size:22px">${mk?mk.state:'--'}</div><div class="mut">${mk?`${N(sg(mk.day)+f(mk.day,2)+'%')} היום · ${N(sg(mk.d200)+f(mk.d200,1)+'%')} מול ממוצע 200`:''}</div>${c.regime&&c.regime.history&&c.regime.history.up_rate?`<div class="mut rgh" style="margin-top:6px;font-size:12px">${c.regime.label}: בעבר (${N('2022–2024')}) ${N(c.regime.history.up_rate['5'].rate+'%')} מהמניות עלו ב-5 ימים (${N(c.regime.history.n_days)} ימים בלבד)</div>`:''}</div>
+  <section class="card hero1 lv-${lv}">
+   ${c.lag>0?`<div class="earnw">⚠ הנתון האחרון של ${N(S.sym)} הוא מ-${N(c.last_bar)}, ${c.lag==1?'יום מסחר אחד':N(c.lag)+' ימי מסחר'} לפני השוק (אולי המסחר בה הופסק). הניתוח לא עדכני.</div>`:''}
+   <div class="vrow"><div class="vt">${line}</div><div class="vsc">${N(sg(score)+f(score*100,0))}</div></div>
+   <div class="smeter" aria-hidden="true"><i style="${score>=0?`left:50%;width:${Math.min(50,score*50)}%;background:var(--g)`:`right:50%;width:${Math.min(50,-score*50)}%;background:var(--r)`}"></i></div>
+   <div class="sml" aria-hidden="true"><span>מכירה</span><span>0</span><span>קנייה</span></div>
+   ${earnSoon?`<div class="earnw">⚠ דוח רבעוני ${nw.earn_src=='finnhub'?'':'משוער '}${nw.days_to==0?'היום':(nw.days_to==1?'מחר':'בעוד '+N(nw.days_to)+' ימי מסחר')} (${N(nw.next_earn)}). לפני דוח הניתוח הטכני פחות שווה, הציון הוחלש ב-30%</div>`:''}
+   ${bp?`<div class="bpl">בעבר <bdi>${S.sym}</bdi> עלתה תוך 5 ימי מסחר ב-<b>${N(f(bp.p_final*100,0)+'%')}</b> מהפעמים <span class="mut">(בערך ${N(f(bp.ci[0]*100,0)+'%'+'–'+f(bp.ci[1]*100,0)+'%')})</span></div>`:''}
+   <div class="disc">ציון מתוך ±100 לפי ספרי ניתוח טכני · לא הוכח שהוא חוזה · תיאור, לא ייעוץ</div>
+   ${why.length?`<div class="why"><div class="wh">למה</div>${why.map(x=>`<div class="wr"><span><b class="${x.s>0?'up':'dn'}">${x.s>0?'▲':'▼'}</b> ${x.n}</span><span class="mut">${N(x.v)}</span></div>`).join('')}</div>`:''}
+   ${mk?`<div class="mkl">השוק (SPY): ${mk.state} · ${N(sg(mk.day)+f(mk.day,2)+'%')} היום</div>`:''}
   </section>
+  <section class="card sec fix"><div class="chd"><h2>גרף</h2><div class="seg">${ranges.map(([d,l])=>`<button class="${S.sdays==d?'on':''}" onclick="setRange(${d})">${l}</button>`).join('')}</div></div>
+   <div style="height:300px;position:relative;margin-top:10px"><canvas id="d1" role="img" aria-label="גרף נרות יומיים עם ממוצעים נעים"></canvas></div>
+   <div class="legend2">${SC.ma?'<span><i style="background:#a78bda"></i>ממוצע 20</span><span><i style="background:#d4a548"></i>ממוצע 50</span><span><i style="background:#7da3d9"></i>ממוצע 200</span>':''}${pats.length?'<span>▲▼ תבנית שזוהתה</span>':''}</div>
+   <div class="ctg"><button class="${SC.ma?'on':''}" onclick="toggleSC('ma')">ממוצעים</button><button class="${SC.bb?'on':''}" onclick="toggleSC('bb')">בולינגר</button><button class="${SC.spy?'on':''}" onclick="toggleSC('spy')">מול SPY</button><button class="${SC.vp?'on':''}" onclick="toggleSC('vp')">פרופיל נפח</button></div></section>
+  <div class="grpt">פרטים נוספים</div>
   ${spHTML(c.sp)}
   <section class="card sec" id="plan">${planHTML(c)}</section>
-  <section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>${S.sym}: מחיר ומחוונים</h2><p class="sub" style="margin:0">נרות יומיים, ממוצעים נעים, נפח יחסי, RSI ו-MACD. הקש (או עמוד עם העכבר) על יום לפרטים.</p></div>
-   <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg">${ranges.map(([d,l])=>`<button class="${S.sdays==d?'on':''}" onclick="setRange(${d})">${l}</button>`).join('')}</div>
-   <div class="seg"><button class="${SC.ma?'on':''}" onclick="toggleSC('ma')">ממוצעים</button><button class="${SC.bb?'on':''}" onclick="toggleSC('bb')">בולינגר</button><button class="${SC.spy?'on':''}" onclick="toggleSC('spy')">מול SPY</button><button class="${SC.vp?'on':''}" onclick="toggleSC('vp')">פרופיל נפח</button></div></div></div>
-   <div style="height:340px;position:relative;margin-top:10px"><canvas id="d1" role="img" aria-label="גרף נרות יומיים עם ממוצעים נעים"></canvas></div>
+  <section class="card sec"><h2>נפח, RSI ו-MACD</h2><p class="sub">הקש (או עמוד עם העכבר) על יום לפרטים.</p>
    <div style="height:90px;position:relative"><canvas id="d2" role="img" aria-label="גרף נפח מסחר"></canvas></div>
    <div style="height:110px;position:relative"><canvas id="d3" role="img" aria-label="גרף RSI"></canvas></div>
-   <div style="height:110px;position:relative"><canvas id="d4" role="img" aria-label="גרף MACD"></canvas></div>
-   <div class="legend2"><span><i style="background:#34d37a"></i>נר עולה</span><span><i style="background:#ff6b6b"></i>נר יורד</span><span><i style="background:#f5b942"></i>ממוצע 50</span><span><i style="background:#5aa2ff"></i>ממוצע 200</span><span><i style="background:#c084fc"></i>ממוצע 20</span>${pats.length?'<span>▲▼ תבנית שזוהתה</span>':''}<span style="color:var(--tx)">טיפ: גרור עם העכבר על גרף הנרות (בטלפון: לחיצה ארוכה ואז גרירה) כדי לסמן טווח ולראות את פרופיל הנפח שלו</span></div></section>
-  <section class="card sec" id="vpsec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>פרופיל נפח ודלתא לטווח שסימנת</h2><p class="sub" style="margin:0">כמה מסחר נעשה בכל רמת מחיר, איפה נמצא אזור הערך, ומי שולט (קירוב). <span class="pst">תיאור בלבד: בבדיקה שלנו לא חזה תשואה (0 מתוך 100)</span> סמן טווח בגרף למעלה או בחר מהיר:</p></div>
-   <div class="seg"><button onclick="presetSel(20)">20 ימים</button><button onclick="presetSel(60)">60 ימים</button><button onclick="presetSel(120)">120 ימים</button><button onclick="presetSel(0)">כל הטווח</button></div></div>
-   <div id="vpbody" style="margin-top:12px"><div class="msg">טוען...</div></div></section>
-  <section class="card sec"><h2>המספרים המרכזיים</h2><p class="sub">הכול במקום אחד, כדי שתוכל לשפוט בעצמך.</p>
+   <div style="height:110px;position:relative"><canvas id="d4" role="img" aria-label="גרף MACD"></canvas></div></section>
+  <section class="card sec"><h2>המספרים המרכזיים</h2>
    <div class="kgrid">
     ${rets.map(([k,v])=>kv('תשואה '+k,pc_(v),v==null?'':(v>=0?'up':'dn'))).join('')}
     ${kv('RSI (14)',N(st.rsi),st.rsi>=70?'dn':(st.rsi<=30?'up':''),rsiT)}
@@ -1922,27 +1943,25 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
     ${c.sect?kv('חוזק מול '+c.sect.etf+' (3 חודשים)',pc_(c.sect.rs63),c.sect.rs63>=0?'up':'dn',c.sect.sector+(c.sect.industry?' · '+c.sect.industry:'')):''}
     ${kv('תמיכה / התנגדות (60 יום)',N('$'+f(c.levels.sup60,2)+' / $'+f(c.levels.res60,2)),'','שפל ושיא של 60 הימים האחרונים')}
    </div></section>
-  <section class="two">
-   <div class="card"><h2>איך הציון הכולל מורכב</h2><p class="sub">כל אות מקבל ציון בין -1 ל-+1 ומשקל. אותות שהוכחו חלשים בבדיקות (המודל הסטטיסטי) מקבלים משקל נמוך.</p>
+  <section class="card sec"><h2>איך הציון הכולל מורכב</h2><p class="sub">כל אות מקבל ציון בין -1 ל-+1 ומשקל. אותות שהוכחו חלשים בבדיקות מקבלים משקל נמוך.</p>
     <table><tr><th>אות</th><th>מצב</th><th>משקל</th><th>ציון</th></tr>
-    ${sig.map(x=>`<tr><td><span class="dot ${x.t}" style="display:inline-block;margin-left:6px"></span>${x.n}</td><td>${N(x.v)}</td><td class="mut">${N('x'+x.w)}</td><td><div class="sbar"><i style="${x.s>=0?`left:50%;width:${x.s*50}%;background:var(--g)`:`right:50%;width:${-x.s*50}%;background:var(--r)`}"></i></div></td></tr>`).join('')}</table></div>
-   <div class="card"><h2>תבניות בגרף</h2><p class="sub">דגלים, ראש וכתפיים, שיא ושפל כפול, משולשים ופריצות טווח. בבדיקה על 3 שנים (120 השוואות) אף תבנית לא הראתה יתרון ניבוי מובהק, ולכן הן מוצגות כמידע ולא כאות חזק.</p>
-    ${pats.length?pats.map(p=>`<div class="ti"><span class="dot ${p.direction=='bull'?'bull':'bear'}"></span><div style="flex:1"><div class="a"><span>${p.name_he}</span><span class="mut">לפני ${N(p.age_bars)} ימים</span></div><div class="d">${N(p.text_he||'')}${p.target?` · יעד ${N('$'+f(p.target,2))}`:''}${p.stop?` · ביטול מתחת/מעל ${N('$'+f(p.stop,2))}`:''}</div></div></div>`).join(''):'<div class="mut">לא זוהתה תבנית פעילה ב-10 הימים האחרונים.</div>'}</div>
-  </section>
-  <section class="two">
-   <div class="card"><h2>מה אומר הגרף</h2><p class="sub">קריאה תיאורית של המחיר, לא תחזית.</p>
-    ${tech.length?tech.map(i=>`<div class="ti"><span class="dot ${i.tone}"></span><div style="flex:1"><div class="a"><span>${i.title}</span><span>${N(i.value)}</span></div><div class="d">${N(i.text)}</div></div></div>`).join(''):'<div class="mut">אין סימנים חזקים לאף כיוון.</div>'}</div>
-   <div class="card"><h2>מה אומרים הדוחות</h2><p class="sub">${b&&b.fund?`שנת כספים ${b.fund.fy}. מיקום מול 150 המניות הנזילות.`:'אין דוחות כספיים זמינים למניה הזו.'}</p>
+    ${sig.map(x=>`<tr><td><span class="dot ${x.t}" style="display:inline-block;margin-left:6px"></span>${x.n}</td><td>${N(x.v)}</td><td class="mut">${N('x'+x.w)}</td><td><div class="sbar"><i style="${x.s>=0?`left:50%;width:${x.s*50}%;background:var(--g)`:`right:50%;width:${-x.s*50}%;background:var(--r)`}"></i></div></td></tr>`).join('')}</table></section>
+  <section class="card sec"><h2>מה אומר הגרף</h2><p class="sub">קריאה תיאורית של המחיר, לא תחזית.</p>
+    ${tech.length?tech.map(i=>`<div class="ti"><span class="dot ${i.tone}"></span><div style="flex:1"><div class="a"><span>${i.title}</span><span>${N(i.value)}</span></div><div class="d">${N(i.text)}</div></div></div>`).join(''):'<div class="mut">אין סימנים חזקים לאף כיוון.</div>'}</section>
+  <section class="card sec"><h2>מה אומרים הדוחות</h2><p class="sub">${b&&b.fund?`שנת כספים ${b.fund.fy}. מיקום מול 150 המניות הנזילות.`:'אין דוחות כספיים זמינים למניה הזו.'}</p>
     ${b&&b.fund?b.fund.items.filter(i=>i.v!=null).map(i=>{const p=i.pct??50,good=i.good=='high'?(p>=66?'g':(p<=33?'r':'n')):(i.good=='low'?(p<=33?'g':(p>=66?'r':'n')):'n'),col={g:'var(--g)',r:'var(--r)',n:'var(--gy)'}[good];
       const val=i.fmt=='pct'?N(sg(i.v)+f(i.v*100)+'%'):(i.fmt=='pp'?N(sg(i.v)+f(i.v*100)+' נק׳'):N(f(i.v)+'x'));
       return `<div class="fi"><div class="r"><span>${i.k}</span><b>${val}</b></div><div class="pb"><i style="width:${p}%;background:${col}"></i></div></div>`}).join(''):''}
-    ${strong.length?`<div class="mut" style="margin-top:8px">חזק יחסית: ${strong.map(x=>x.k).join(' · ')}</div>`:''}${weak.length?`<div class="mut">חלש יחסית: ${weak.map(x=>x.k).join(' · ')}</div>`:''}</div>
-  </section>
-  ${nw?`<section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px"><div><h2>חדשות ודוחות</h2><p class="sub" style="margin:0">כותרות אחרונות מ-Alpaca. ירוק / אדום = מילים חיוביות / שליליות בכותרת (קירוב גס).</p></div>
-   <div class="kgrid" style="grid-template-columns:repeat(2,minmax(150px,1fr));margin:0">${kv('דוח אחרון (משוער)',nw.last_earn?N(nw.last_earn):'--','','לפי קפיצת מחיר בנפח חריג')}${kv('דוח הבא (משוער)',nw.next_earn?N(nw.next_earn):'--',earnSoon?'dn':'',nw.days_to!=null?`בעוד ${nw.days_to} ימי מסחר, הערכה ±שבוע`:'')}</div></div>
-   <div class="news">${nw.items.map(i=>`<div class="nwi"><span class="dot ${i.tone>0?'bull':(i.tone<0?'bear':'neutral')}"></span><div><a href="${/^https?:\/\//i.test(i.url||'')?esc(i.url):'#'}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(i.h)}</a><div class="mut" style="font-size:12px"><bdi dir="ltr">${i.t}</bdi> · ${esc(i.src)}</div></div></div>`).join('')||'<div class="msg">אין כתבות</div>'}</div></section>`:''}
-  <section class="card sec"><h2>למה המספרים לא "בטוחים"</h2>
-   <p class="note">בבדיקה על 5 שנים של נתונים, המודל לטווח קצר היה צמוד ל-50%: הוא לא מבדיל באופן אמין בין ימים טובים לרעים (כמעט כמו הטלת מטבע). לכן ההסתברות לימים הקרובים קרובה לממוצע, וזה המצב האמיתי ולא תקלה. הציון הכולל הוא סיכום מסודר של הנתונים שמוצגים כאן, לא תחזית מוכחת ולא ייעוץ.</p></section>`;
+    ${strong.length?`<div class="mut" style="margin-top:8px">חזק יחסית: ${strong.map(x=>x.k).join(' · ')}</div>`:''}${weak.length?`<div class="mut">חלש יחסית: ${weak.map(x=>x.k).join(' · ')}</div>`:''}</section>
+  <section class="card sec"><h2>טווח ארוך</h2><p class="sub">בעבר ${S.sym} עלתה תוך 12 חודשים ב-${f12?N(f12.up+'%'):'--'} מהפעמים${mb!=null?` (השוק: ${N(mb+'%')})`:''}. תקופה אחת בשוק, לא תחזית.</p>
+   <div class="lks"><button onclick="setTab('long')">לפירוט טווח ארוך</button>${typeof loadList=='undefined'?`<button onclick="setTab('short')">מודל לטווח קצר (ניסיוני)</button>`:''}</div></section>
+  <section class="card sec" id="vpsec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>פרופיל נפח ודלתא לטווח שסימנת</h2><p class="sub" style="margin:0">כמה מסחר נעשה בכל רמת מחיר ואיפה אזור הערך. <span class="pst">תיאור בלבד: בבדיקה שלנו לא חזה תשואה</span> סמן טווח בגרף (בטלפון: לחיצה ארוכה ואז גרירה) או בחר:</p></div>
+   <div class="seg"><button onclick="presetSel(20)">20 ימים</button><button onclick="presetSel(60)">60 ימים</button><button onclick="presetSel(120)">120 ימים</button><button onclick="presetSel(0)">כל הטווח</button></div></div>
+   <div id="vpbody" style="margin-top:12px"><div class="msg">טוען...</div></div></section>
+  <section class="card sec"><h2>תבניות בגרף</h2><p class="sub">דגלים, ראש וכתפיים, שיא ושפל כפול, משולשים ופריצות טווח. בבדיקה על 3 שנים אף תבנית לא הראתה יתרון ניבוי, לכן הן מידע בלבד.</p>
+    ${pats.length?pats.map(p=>`<div class="ti"><span class="dot ${p.direction=='bull'?'bull':'bear'}"></span><div style="flex:1"><div class="a"><span>${p.name_he}</span><span class="mut">לפני ${N(p.age_bars)} ימים</span></div><div class="d">${N(p.text_he||'')}${p.target?` · יעד ${N('$'+f(p.target,2))}`:''}${p.stop?` · ביטול מתחת/מעל ${N('$'+f(p.stop,2))}`:''}</div></div></div>`).join(''):'<div class="mut">לא זוהתה תבנית פעילה ב-10 הימים האחרונים.</div>'}</section>
+  ${nw?`<section class="card sec"><h2>חדשות</h2><p class="sub">כותרות אחרונות. ירוק / אדום = מילים חיוביות / שליליות בכותרת (קירוב גס). דוח אחרון (משוער): ${nw.last_earn?N(nw.last_earn):'--'} · דוח הבא: ${nw.next_earn?N(nw.next_earn):'--'}${nw.days_to!=null?` (בעוד ${N(nw.days_to)} ימי מסחר, הערכה)`:''}</p>
+   <div class="news">${nw.items.map(i=>`<div class="nwi"><span class="dot ${i.tone>0?'bull':(i.tone<0?'bear':'neutral')}"></span><div><a href="${/^https?:\/\//i.test(i.url||'')?esc(i.url):'#'}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(i.h)}</a><div class="mut" style="font-size:12px"><bdi dir="ltr">${i.t}</bdi> · ${esc(i.src)}</div></div></div>`).join('')||'<div class="msg">אין כתבות</div>'}</div></section>`:''}`;
   drawDash(c);attachSel(c);initSel(c);
 }
 let SEL=null,CUR=null,DRAG=false;
@@ -1956,17 +1975,17 @@ const vpPlug={id:'vpov',afterDatasetsDraw(ch){
     const y1=y.getPixelForValue(VP.levels[i]+step/2),y2=y.getPixelForValue(VP.levels[i]-step/2);
     if(y2<top||y1>bottom)continue;
     const h=Math.max(1,Math.abs(y2-y1)-1),yy=Math.min(y1,y2)+0.5,wb=W*VP.buy[i]/mx,ws=W*VP.sell[i]/mx,a=i>=va&&i<=vb?0.42:0.2;
-    g.fillStyle=`rgba(52,211,122,${a})`;g.fillRect(right-wb,yy,wb,h);
-    g.fillStyle=`rgba(255,107,107,${a})`;g.fillRect(right-wb-ws,yy,ws,h);
+    g.fillStyle=`rgba(76,183,130,${a})`;g.fillRect(right-wb,yy,wb,h);
+    g.fillStyle=`rgba(224,105,95,${a})`;g.fillRect(right-wb-ws,yy,ws,h);
   }
   const hl=(v,col,dash,txt)=>{const py=y.getPixelForValue(v);if(py<top||py>bottom)return;g.strokeStyle=col;g.lineWidth=1.3;g.setLineDash(dash);g.beginPath();g.moveTo(left,py);g.lineTo(right,py);g.stroke();
-    g.setLineDash([]);g.font='11px Segoe UI, sans-serif';const tw=g.measureText(txt).width;g.fillStyle='rgba(9,13,19,.8)';g.fillRect(left+2,py-15,tw+8,14);g.fillStyle=col;g.textAlign='left';g.fillText(txt,left+6,py-4)};
-  hl(VP.vah,'rgba(90,162,255,.9)',[5,4],'VAH $'+f(VP.vah,2));
-  hl(VP.val,'rgba(90,162,255,.9)',[5,4],'VAL $'+f(VP.val,2));
-  hl(VP.poc,'#f5b942',[],'POC $'+f(VP.poc,2));
+    g.setLineDash([]);g.font='11px Segoe UI, sans-serif';const tw=g.measureText(txt).width;g.fillStyle='rgba(17,19,21,.8)';g.fillRect(left+2,py-15,tw+8,14);g.fillStyle=col;g.textAlign='left';g.fillText(txt,left+6,py-4)};
+  hl(VP.vah,'rgba(125,163,217,.9)',[5,4],'VAH $'+f(VP.vah,2));
+  hl(VP.val,'rgba(125,163,217,.9)',[5,4],'VAL $'+f(VP.val,2));
+  hl(VP.poc,'#d4a548',[],'POC $'+f(VP.poc,2));
   g.restore();
 }};
-const selPlug={id:'sel',beforeDatasetsDraw(ch){if(!SEL)return;const x=ch.scales.x,{top,bottom}=ch.chartArea,g=ch.ctx,a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b),xa=x.getPixelForValue(a)-3,xb=x.getPixelForValue(b)+3;g.save();g.fillStyle='rgba(90,162,255,.14)';g.fillRect(xa,top,xb-xa,bottom-top);g.strokeStyle='rgba(90,162,255,.75)';g.lineWidth=1;g.strokeRect(xa,top,xb-xa,bottom-top);g.restore()}};
+const selPlug={id:'sel',beforeDatasetsDraw(ch){const vs=document.getElementById('vpsec');if(!SEL||(!SC.vp&&!DRAG&&(!vs||vs.classList.contains('col'))))return;const x=ch.scales.x,{top,bottom}=ch.chartArea,g=ch.ctx,a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b),xa=x.getPixelForValue(a)-3,xb=x.getPixelForValue(b)+3;g.save();g.fillStyle='rgba(125,163,217,.14)';g.fillRect(xa,top,xb-xa,bottom-top);g.strokeStyle='rgba(125,163,217,.75)';g.lineWidth=1;g.strokeRect(xa,top,xb-xa,bottom-top);g.restore()}};
 window.addEventListener('mouseup',()=>{if(!DRAG||!CUR)return;DRAG=false;if(SEL&&Math.abs(SEL.a-SEL.b)>=2){const a=Math.min(SEL.a,SEL.b),b=Math.max(SEL.a,SEL.b);S.sel={s:CUR.dates[a],e:CUR.dates[b]};loadProfile(S.sel.s,S.sel.e)}else if(S.sel){initSel(CUR)}});
 function attachSel(c){
   CUR=c;const cv=$('d1'),n=c.dates.length;cv.style.cursor='crosshair';cv.style.userSelect='none';cv.addEventListener('dragstart',e=>e.preventDefault());
@@ -2019,18 +2038,18 @@ function renderProfile(p){
   if(window.vpChart)window.vpChart.destroy();
   const L=[...p.levels].reverse(),B=[...p.buy].reverse(),Sl=[...p.sell].reverse(),n=L.length,[a,b]=p.va,inVA=i=>{const k=n-1-i;return k>=a&&k<=b};
   const pocI=p.poc_i!=null?n-1-p.poc_i:L.indexOf(p.poc),lastI=L.reduce((m,x,i)=>Math.abs(x-p.last)<Math.abs(L[m]-p.last)?i:m,0);
-  const lastLine={id:'lastp',afterDatasetsDraw(ch){const y=ch.scales.y.getPixelForValue(lastI),{left,right}=ch.chartArea,g=ch.ctx;g.save();g.strokeStyle='#f5b942';g.setLineDash([5,4]);g.beginPath();g.moveTo(left,y);g.lineTo(right,y);g.stroke();g.fillStyle='#f5b942';g.font='11px Segoe UI';g.textAlign='right';g.fillText('מחיר אחרון $'+f(p.last,2),right-4,y-4);g.restore()}};
+  const lastLine={id:'lastp',afterDatasetsDraw(ch){const y=ch.scales.y.getPixelForValue(lastI),{left,right}=ch.chartArea,g=ch.ctx;g.save();g.strokeStyle='#d4a548';g.setLineDash([5,4]);g.beginPath();g.moveTo(left,y);g.lineTo(right,y);g.stroke();g.fillStyle='#d4a548';g.font='11px Segoe UI';g.textAlign='right';g.fillText('מחיר אחרון $'+f(p.last,2),right-4,y-4);g.restore()}};
   window.vpChart=new Chart($('vpc'),{type:'bar',plugins:[lastLine],data:{labels:L.map(x=>'$'+f(x,2)),datasets:[
-   {label:'קונים (קירוב)',data:B,backgroundColor:L.map((_,i)=>inVA(i)?'rgba(52,211,122,.85)':'rgba(52,211,122,.4)'),borderColor:L.map((_,i)=>i==pocI?'#fff':'transparent'),borderWidth:L.map((_,i)=>i==pocI?1.5:0)},
-   {label:'מוכרים (קירוב)',data:Sl,backgroundColor:L.map((_,i)=>inVA(i)?'rgba(255,107,107,.85)':'rgba(255,107,107,.4)'),borderColor:L.map((_,i)=>i==pocI?'#fff':'transparent'),borderWidth:L.map((_,i)=>i==pocI?1.5:0)}]},
-   options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom',labels:{boxWidth:14,usePointStyle:true}},tooltip:{rtl:true,backgroundColor:'#0b111a',borderColor:'#222d3f',borderWidth:1,callbacks:{label:t=>`${t.dataset.label}: ${f(t.parsed.x,2)} מיליון מניות`}}},
+   {label:'קונים (קירוב)',data:B,backgroundColor:L.map((_,i)=>inVA(i)?'rgba(76,183,130,.85)':'rgba(76,183,130,.4)'),borderColor:L.map((_,i)=>i==pocI?'#fff':'transparent'),borderWidth:L.map((_,i)=>i==pocI?1.5:0)},
+   {label:'מוכרים (קירוב)',data:Sl,backgroundColor:L.map((_,i)=>inVA(i)?'rgba(224,105,95,.85)':'rgba(224,105,95,.4)'),borderColor:L.map((_,i)=>i==pocI?'#fff':'transparent'),borderWidth:L.map((_,i)=>i==pocI?1.5:0)}]},
+   options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom',labels:{boxWidth:14,usePointStyle:true}},tooltip:{rtl:true,backgroundColor:'#141619',borderColor:'#2a2e33',borderWidth:1,callbacks:{label:t=>`${t.dataset.label}: ${f(t.parsed.x,2)} מיליון מניות`}}},
    scales:{x:{stacked:true,position:'top',grid:{color:'rgba(255,255,255,.05)'},ticks:{callback:v=>v+'M'}},y:{stacked:true,grid:{display:false},ticks:{maxTicksLimit:14,autoSkip:true}}}}});
 }
 function drawDash(c){
   DC.forEach(x=>x&&x.destroy());DC=[];
-  Chart.defaults.color='#8593a6';Chart.defaults.font.family='Segoe UI,Arial';
-  const grid={color:'rgba(255,255,255,.05)'},yw=s=>{s.width=58},tip={rtl:true,backgroundColor:'#0b111a',borderColor:'#222d3f',borderWidth:1,padding:10,titleColor:'#e9eef5',bodyColor:'#cbd5e1'};
-  const L=c.dates,n=L.length,G='#34d37a',R='#ff6b6b',up=i=>c.c[i]>=c.o[i];
+  Chart.defaults.color='#9aa0a6';Chart.defaults.font.family='Segoe UI,Arial';
+  const grid={color:'rgba(255,255,255,.05)'},yw=s=>{s.width=58},tip={rtl:true,backgroundColor:'#141619',borderColor:'#2a2e33',borderWidth:1,padding:10,titleColor:'#e6e8eb',bodyColor:'#c9cdd2'};
+  const L=c.dates,n=L.length,G='#4cb782',R='#e0695f',up=i=>c.c[i]>=c.o[i];
   const colr=a=>c.c.map((_,i)=>up(i)?G:R);
   const hov=(e,els,chart)=>{DC.forEach(o=>{if(!o||o===chart)return;if(els.length){const i=els[0].index;o.setActiveElements([{datasetIndex:0,index:i}]);o.tooltip.setActiveElements([{datasetIndex:0,index:i}],{x:els[0].element.x,y:0})}else{o.setActiveElements([]);o.tooltip.setActiveElements([],{x:0,y:0})}o.update('none')})};
   const xs=(show)=>({ticks:{maxTicksLimit:8,display:show},grid,offset:true});
@@ -2038,17 +2057,17 @@ function drawDash(c){
   const line=(label,data,color,dash,w)=>({type:'line',label,data,borderColor:color,borderWidth:w||1.2,borderDash:dash||[],pointRadius:0,order:1});
   const ds=[{type:'bar',label:'טווח',data:L.map((_,i)=>[c.l[i],c.h[i]]),backgroundColor:colr(),borderColor:colr(),borderWidth:1,barPercentage:0.08,categoryPercentage:1,grouped:false,order:3},
     {type:'bar',label:'נר',data:L.map((_,i)=>[c.o[i],c.c[i]]),backgroundColor:colr(),borderColor:colr(),borderWidth:1,barPercentage:0.75,categoryPercentage:1,grouped:false,order:2}];
-  if(SC.ma){ds.push(line('ממוצע 20',c.sma20,'#c084fc',[],1));ds.push(line('ממוצע 50',c.sma50,'#f5b942',[],1.4));ds.push(line('ממוצע 200',c.sma200,'#5aa2ff',[],1.6))}
-  if(SC.bb){ds.push(line('בולינגר עליון',c.bbu,'rgba(133,147,166,.55)',[4,3],1));ds.push(line('בולינגר תחתון',c.bbl,'rgba(133,147,166,.55)',[4,3],1))}
-  if(SC.spy)ds.push(line('SPY (מנורמל)',c.spy,'#e9eef5',[2,2],1.2));
-  ds.push(line('התנגדות 60 יום',L.map(_=>c.levels.res60),'rgba(255,107,107,.5)',[6,4],1));ds.push(line('תמיכה 60 יום',L.map(_=>c.levels.sup60),'rgba(52,211,122,.5)',[6,4],1));
+  if(SC.ma){ds.push(line('ממוצע 20',c.sma20,'#a78bda',[],1));ds.push(line('ממוצע 50',c.sma50,'#d4a548',[],1.4));ds.push(line('ממוצע 200',c.sma200,'#7da3d9',[],1.6))}
+  if(SC.bb){ds.push(line('בולינגר עליון',c.bbu,'rgba(154,160,166,.55)',[4,3],1));ds.push(line('בולינגר תחתון',c.bbl,'rgba(154,160,166,.55)',[4,3],1))}
+  if(SC.spy)ds.push(line('SPY (מנורמל)',c.spy,'#e6e8eb',[2,2],1.2));
+  ds.push(line('התנגדות 60 יום',L.map(_=>c.levels.res60),'rgba(224,105,95,.5)',[6,4],1));ds.push(line('תמיכה 60 יום',L.map(_=>c.levels.sup60),'rgba(76,183,130,.5)',[6,4],1));
   const vals=[...c.l,...c.h,...(SC.bb?c.bbu.concat(c.bbl):[]),...(SC.spy?c.spy:[])].filter(v=>v!=null),ymin=Math.floor(Math.min(...vals)*0.985),ymax=Math.ceil(Math.max(...vals)*1.015);
   const pm=(c.patterns||[]).map(p=>({x:Math.max(0,n-1-(p.age_bars||0)),y:p.level||c.c[n-1],d:p.direction,t:p.name_he}));
   if(pm.length)ds.push({type:'line',label:'תבנית',data:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m?m.y:null}),showLine:false,pointStyle:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m&&m.d=='bear'?'triangle':'triangle'}),pointRotation:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m&&m.d=='bear'?180:0}),pointRadius:8,pointBackgroundColor:L.map((_,i)=>{const m=pm.find(p=>p.x==i);return m&&m.d=='bear'?R:G}),borderColor:'#fff',order:0});
-  DC[0]=new Chart($('d1'),{type:'bar',plugins:[selPlug,vpPlug],data:{labels:L,datasets:ds},options:base({plugins:{legend:{display:false},tooltip:{...tip,callbacks:{title:t=>t.length?t[0].label:'',label:t=>{if(t.datasetIndex>1&&t.dataset.label!='תבנית')return null;if(t.datasetIndex==0)return null;if(t.datasetIndex==1){const i=t.dataIndex;return [`פתיחה ${f(c.o[i],2)}  גבוה ${f(c.h[i],2)}`,`נמוך ${f(c.l[i],2)}  סגירה ${f(c.c[i],2)}`]}const m=pm.find(p=>p.x==t.dataIndex);return m?m.t:null}}}},scales:{x:xs(false),y:{position:'right',min:ymin,max:ymax,beginAtZero:false,ticks:{callback:v=>'$'+v},grid,afterFit:yw}}})});
-  DC[1]=new Chart($('d2'),{type:'bar',data:{labels:L,datasets:[{label:'נפח יחסי',data:c.rv,backgroundColor:c.c.map((_,i)=>up(i)?'rgba(52,211,122,.55)':'rgba(255,107,107,.55)')}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:t=>`נפח יחסי לממוצע 20 יום: x${f(t.parsed.y,2)}`}}},scales:{x:xs(false),y:{position:'right',min:0,suggestedMax:2.5,ticks:{callback:v=>'x'+v,maxTicksLimit:4},grid,afterFit:yw,title:{display:false}}}})});
-  DC[2]=new Chart($('d3'),{type:'line',data:{labels:L,datasets:[{label:'RSI',data:c.rsi,borderColor:'#c084fc',borderWidth:1.4,pointRadius:0},{label:'70',data:L.map(_=>70),borderColor:'rgba(255,107,107,.5)',borderDash:[4,4],borderWidth:1,pointRadius:0},{label:'30',data:L.map(_=>30),borderColor:'rgba(52,211,122,.5)',borderDash:[4,4],borderWidth:1,pointRadius:0}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,filter:t=>t.datasetIndex==0,callbacks:{label:t=>`RSI ${f(t.parsed.y,0)}`}}},scales:{x:xs(false),y:{position:'right',min:0,max:100,ticks:{stepSize:35,callback:v=>v},grid,afterFit:yw}}})});
-  DC[3]=new Chart($('d4'),{type:'bar',data:{labels:L,datasets:[{type:'bar',label:'היסטוגרמה',data:c.mhist,backgroundColor:c.mhist.map(v=>v>=0?'rgba(52,211,122,.6)':'rgba(255,107,107,.6)'),order:2},{type:'line',label:'MACD',data:c.macd,borderColor:'#5aa2ff',borderWidth:1.2,pointRadius:0,order:1},{type:'line',label:'סיגנל',data:c.msig,borderColor:'#f5b942',borderWidth:1.2,pointRadius:0,order:1}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,filter:t=>t.datasetIndex==0,callbacks:{label:t=>`MACD ${f(c.macd[t.dataIndex],2)} · סיגנל ${f(c.msig[t.dataIndex],2)} · פער ${f(t.parsed.y,2)}`}}},scales:{x:{ticks:{maxTicksLimit:8,align:'inner',maxRotation:0},grid,offset:true},y:{position:'right',ticks:{maxTicksLimit:4},grid,afterFit:yw}}})});
+  DC[0]=new Chart($('d1'),{type:'bar',plugins:[selPlug,vpPlug],data:{labels:L,datasets:ds},options:base({plugins:{legend:{display:false},tooltip:{...tip,callbacks:{title:t=>t.length?t[0].label:'',label:t=>{if(t.datasetIndex>1&&t.dataset.label!='תבנית')return null;if(t.datasetIndex==0)return null;if(t.datasetIndex==1){const i=t.dataIndex;return [`פתיחה ${f(c.o[i],2)}  גבוה ${f(c.h[i],2)}`,`נמוך ${f(c.l[i],2)}  סגירה ${f(c.c[i],2)}`]}const m=pm.find(p=>p.x==t.dataIndex);return m?m.t:null}}}},scales:{x:{ticks:{maxTicksLimit:5,align:'inner',maxRotation:0,callback:function(v){const d=this.getLabelForValue(v)||'';return d.slice(5,7)+'/'+d.slice(2,4)}},grid,offset:true},y:{position:'right',min:ymin,max:ymax,beginAtZero:false,ticks:{callback:v=>'$'+v},grid,afterFit:yw}}})});
+  DC[1]=new Chart($('d2'),{type:'bar',data:{labels:L,datasets:[{label:'נפח יחסי',data:c.rv,backgroundColor:c.c.map((_,i)=>up(i)?'rgba(76,183,130,.55)':'rgba(224,105,95,.55)')}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:t=>`נפח יחסי לממוצע 20 יום: x${f(t.parsed.y,2)}`}}},scales:{x:xs(false),y:{position:'right',min:0,suggestedMax:2.5,ticks:{callback:v=>'x'+v,maxTicksLimit:4},grid,afterFit:yw,title:{display:false}}}})});
+  DC[2]=new Chart($('d3'),{type:'line',data:{labels:L,datasets:[{label:'RSI',data:c.rsi,borderColor:'#a78bda',borderWidth:1.4,pointRadius:0},{label:'70',data:L.map(_=>70),borderColor:'rgba(224,105,95,.5)',borderDash:[4,4],borderWidth:1,pointRadius:0},{label:'30',data:L.map(_=>30),borderColor:'rgba(76,183,130,.5)',borderDash:[4,4],borderWidth:1,pointRadius:0}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,filter:t=>t.datasetIndex==0,callbacks:{label:t=>`RSI ${f(t.parsed.y,0)}`}}},scales:{x:xs(false),y:{position:'right',min:0,max:100,ticks:{stepSize:35,callback:v=>v},grid,afterFit:yw}}})});
+  DC[3]=new Chart($('d4'),{type:'bar',data:{labels:L,datasets:[{type:'bar',label:'היסטוגרמה',data:c.mhist,backgroundColor:c.mhist.map(v=>v>=0?'rgba(76,183,130,.6)':'rgba(224,105,95,.6)'),order:2},{type:'line',label:'MACD',data:c.macd,borderColor:'#7da3d9',borderWidth:1.2,pointRadius:0,order:1},{type:'line',label:'סיגנל',data:c.msig,borderColor:'#d4a548',borderWidth:1.2,pointRadius:0,order:1}]},options:base({plugins:{legend:{display:false},tooltip:{...tip,filter:t=>t.datasetIndex==0,callbacks:{label:t=>`MACD ${f(c.macd[t.dataIndex],2)} · סיגנל ${f(c.msig[t.dataIndex],2)} · פער ${f(t.parsed.y,2)}`}}},scales:{x:{ticks:{maxTicksLimit:8,align:'inner',maxRotation:0},grid,offset:true},y:{position:'right',ticks:{maxTicksLimit:4},grid,afterFit:yw}}})});
 }
 async function loadScan(){
   const r=await api(`/api/scan?h=${S.sh||5}`);
@@ -2079,13 +2098,13 @@ function renderScan(r){
 function fail(e){$('st').textContent=e;$('app').innerHTML=`<div class="msg">${e}</div>`;
   if(!/לא נמצאת|לא זמין|אין נתוני|שגויה/.test(String(e)))timer=setTimeout(load,15000)}  // retry only what can heal by itself
 function gauge(p,base){
-  const L=Math.PI*90,col=p>=base+2?'#34d37a':(p<=base-2?'#ff6b6b':'#5aa2ff');
+  const L=Math.PI*90,col=p>=base+2?'#4cb782':(p<=base-2?'#e0695f':'#7da3d9');
   const th=Math.PI*(1-base/100),bx=100+98*Math.cos(th),by=104-98*Math.sin(th),bx2=100+78*Math.cos(th),by2=104-78*Math.sin(th);
-  return `<svg viewBox="0 0 200 118"><path d="M10 104 A90 90 0 0 1 190 104" fill="none" stroke="#1b2535" stroke-width="15" stroke-linecap="round"/>
+  return `<svg viewBox="0 0 200 118"><path d="M10 104 A90 90 0 0 1 190 104" fill="none" stroke="#24282d" stroke-width="15" stroke-linecap="round"/>
   <path d="M10 104 A90 90 0 0 1 190 104" fill="none" stroke="${col}" stroke-width="15" stroke-linecap="round" stroke-dasharray="${L*p/100} ${L}"/>
   <line x1="${bx}" y1="${by}" x2="${bx2}" y2="${by2}" stroke="#fff" stroke-width="2.5"/>
-  <text x="100" y="86" text-anchor="middle" fill="#e9eef5" font-size="33" font-weight="800">${f(p)}%</text>
-  <text x="100" y="104" text-anchor="middle" fill="#8593a6" font-size="9.5">הקו הלבן = שיעור הבסיס ${base}%</text></svg>`}
+  <text x="100" y="86" text-anchor="middle" fill="#e6e8eb" font-size="33" font-weight="800">${f(p)}%</text>
+  <text x="100" y="104" text-anchor="middle" fill="#9aa0a6" font-size="9.5">הקו הלבן = שיעור הבסיס ${base}%</text></svg>`}
 function renderShort(r){
   const t=r.stats,v=r.verdict,hl=hlab(r.tf||'1D',r.h),icon={up:'▲',down:'▼',none:'⚖',neutral:'◆'}[v?v.level:'none'];
   const rs=r.reasons||[],mx=Math.max(3,...rs.map(x=>Math.abs(x.pp)));
@@ -2197,27 +2216,27 @@ const cross={id:'cross',afterDatasetsDraw(c){const a=c.tooltip&&c.tooltip.getAct
 function sync(){return(e,els,chart)=>{const o=chart===pc?qc:pc;if(!o)return;if(els.length){const i=els[0].index;o.setActiveElements([{datasetIndex:0,index:i}]);o.tooltip.setActiveElements([{datasetIndex:0,index:i}],{x:els[0].element.x,y:0})}else{o.setActiveElements([]);o.tooltip.setActiveElements([],{x:0,y:0})}o.update('none')}}
 function draw(r){
   [pc,qc,cc].forEach(c=>c&&c.destroy());
-  Chart.defaults.color='#8593a6';Chart.defaults.font.family='Segoe UI,Arial';
-  const grid={color:'rgba(255,255,255,.05)'},yw=s=>{s.width=62},tip={rtl:true,backgroundColor:'#0b111a',borderColor:'#222d3f',borderWidth:1,padding:10,titleColor:'#e9eef5',bodyColor:'#cbd5e1'};
+  Chart.defaults.color='#9aa0a6';Chart.defaults.font.family='Segoe UI,Arial';
+  const grid={color:'rgba(255,255,255,.05)'},yw=s=>{s.width=62},tip={rtl:true,backgroundColor:'#141619',borderColor:'#2a2e33',borderWidth:1,padding:10,titleColor:'#e6e8eb',bodyColor:'#c9cdd2'};
   pc=new Chart($('pc'),{type:'line',plugins:[cross],data:{labels:r.dates,datasets:[
-    {label:'מחיר',data:r.close,borderColor:'#e9eef5',borderWidth:1.8,pointRadius:0,fill:{target:'origin',above:'rgba(90,162,255,.07)'}},
-    {label:'ממוצע 50',data:r.sma50,borderColor:'#f5b942',borderWidth:1.2,borderDash:[5,4],pointRadius:0},
-    {label:'ממוצע 200',data:r.sma200,borderColor:'#5aa2ff',borderWidth:1.2,borderDash:[5,4],pointRadius:0}]},
+    {label:'מחיר',data:r.close,borderColor:'#e6e8eb',borderWidth:1.8,pointRadius:0,fill:{target:'origin',above:'rgba(125,163,217,.07)'}},
+    {label:'ממוצע 50',data:r.sma50,borderColor:'#d4a548',borderWidth:1.2,borderDash:[5,4],pointRadius:0},
+    {label:'ממוצע 200',data:r.sma200,borderColor:'#7da3d9',borderWidth:1.2,borderDash:[5,4],pointRadius:0}]},
    options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},onHover:sync(),
     plugins:{legend:{position:'bottom',labels:{boxWidth:14,usePointStyle:true}},tooltip:{...tip,callbacks:{label:c=>c.parsed.y==null?null:`${c.dataset.label}: $${f(c.parsed.y,2)}`}}},
     scales:{x:{ticks:{maxTicksLimit:8},grid},y:{ticks:{callback:v=>'$'+v},grid,afterFit:yw}}}});
   const B=r.stats.base_rate;
   qc=new Chart($('qc'),{type:'line',plugins:[cross],data:{labels:r.dates,datasets:[
-    {label:'סיכוי לעלייה',data:r.prob,borderColor:'#34d37a',borderWidth:2,pointRadius:0,spanGaps:false,fill:{target:{value:B},above:'rgba(52,211,122,.18)',below:'rgba(255,107,107,.18)'},
-      segment:{borderColor:c=>c.p1.parsed.y>=B?'#34d37a':'#ff6b6b'}},
-    {label:'שיעור בסיס',data:r.dates.map(_=>B),borderColor:'#8593a6',borderDash:[4,4],borderWidth:1,pointRadius:0}]},
+    {label:'סיכוי לעלייה',data:r.prob,borderColor:'#4cb782',borderWidth:2,pointRadius:0,spanGaps:false,fill:{target:{value:B},above:'rgba(76,183,130,.18)',below:'rgba(224,105,95,.18)'},
+      segment:{borderColor:c=>c.p1.parsed.y>=B?'#4cb782':'#e0695f'}},
+    {label:'שיעור בסיס',data:r.dates.map(_=>B),borderColor:'#9aa0a6',borderDash:[4,4],borderWidth:1,pointRadius:0}]},
    options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},onHover:sync(),
     plugins:{legend:{position:'bottom',labels:{boxWidth:14,usePointStyle:true}},tooltip:{...tip,filter:c=>c.datasetIndex==0,callbacks:{label:c=>c.parsed.y==null?null:`עלייה ${f(c.parsed.y)}%  ·  ירידה ${f(100-c.parsed.y)}%`}}},
     scales:{x:{ticks:{maxTicksLimit:8},grid},y:{min:25,max:75,ticks:{callback:v=>v+'%'},grid,afterFit:yw}}}});
   const cal=r.stats.calib;
   cc=new Chart($('cc'),{type:'scatter',data:{datasets:[
-    {label:'בפועל',data:cal.map(c=>({x:c.pred,y:c.actual,n:c.n})),borderColor:'#5aa2ff',backgroundColor:'#5aa2ff',showLine:true,pointRadius:5,tension:.2},
-    {label:'כיול מושלם',data:[{x:35,y:35},{x:70,y:70}],borderColor:'#8593a6',borderDash:[4,4],showLine:true,pointRadius:0}]},
+    {label:'בפועל',data:cal.map(c=>({x:c.pred,y:c.actual,n:c.n})),borderColor:'#7da3d9',backgroundColor:'#7da3d9',showLine:true,pointRadius:5,tension:.2},
+    {label:'כיול מושלם',data:[{x:35,y:35},{x:70,y:70}],borderColor:'#9aa0a6',borderDash:[4,4],showLine:true,pointRadius:0}]},
    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom',labels:{boxWidth:14,usePointStyle:true}},
     tooltip:{...tip,callbacks:{label:c=>c.raw.n?`אמרנו ${f(c.raw.x)}% → בפועל ${f(c.raw.y)}% (${c.raw.n.toLocaleString()} מקרים)`:null}}},
     scales:{x:{min:35,max:70,title:{display:true,text:'מה המערכת אמרה (%)'},grid},y:{min:35,max:70,title:{display:true,text:'מה קרה בפועל (%)'},grid}}}});

@@ -101,7 +101,7 @@ async function api(path){try{
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||localStorage.pcinst||!matchMedia('(max-width:700px)').matches)return;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),d=document.createElement('div');
   d.className='mut';d.style.cssText='margin:4px 12px;display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:12.5px;border-bottom:1px solid var(--bd);padding-bottom:2px';
-  d.innerHTML=`<span>📲 להתקנה: ${ios?'שיתוף ← "הוסף למסך הבית"':'⋮ ← "הוספה למסך הבית"'}</span><button id="instx" aria-label="סגור" style="min-width:44px;min-height:44px;background:none;border:0;color:inherit;font-size:18px;padding:0">✕</button>`;
+  d.innerHTML=`<span>להתקנה: ${ios?'שיתוף ← "הוסף למסך הבית"':'⋮ ← "הוספה למסך הבית"'}</span><button id="instx" aria-label="סגור" style="min-width:44px;min-height:44px;background:none;border:0;color:inherit;font-size:18px;padding:0">✕</button>`;
   document.querySelector('.titlebar').before(d);$('instx').onclick=()=>{d.remove();try{localStorage.pcinst=1}catch(e){}}
 }catch(e){}})();
 function unusualHTML(rows,safe){
@@ -125,13 +125,13 @@ function unusualHTML(rows,safe){
    ${grp('בקצה הטווח של 52 שבועות','ב-2% העליונים או התחתונים של הטווח בין השפל לשיא של השנה האחרונה (לפי מחירי סגירה)',hi.concat(lo))}</section>`;
 }
 function favList(){try{return JSON.parse(localStorage.favs||'[]').filter(x=>/^[A-Z0-9.\-]{1,8}$/.test(x))}catch(e){return []}}
-function drawChips(){const L=favList(),DEF=['AAPL','NVDA','TSLA','MSFT','AMZN','META','SPY','QQQ'];$('chips').innerHTML=[...L,...DEF.filter(x=>!L.includes(x))].slice(0,12).map(s=>`<button onclick="S.sym='${s}';load()">${s}</button>`).join('')}
+function drawChips(){const L=favList();$('chips').style.display=L.length?'':'none';$('chips').innerHTML=L.slice(0,12).map(s=>`<button onclick="S.sym='${s}';load()">${s}</button>`).join('')}
 function toggleFav(sym,ev){if(ev)ev.stopPropagation();let L=favList();L=L.includes(sym)?L.filter(x=>x!==sym):[sym,...L].slice(0,30);try{localStorage.favs=JSON.stringify(L)}catch(e){}
   drawChips();if(S.tab=='list'){const y=scrollY;loadList().then(()=>scrollTo(0,y))}else{const b=$('favb');if(b)b.outerHTML=favStar()}}
 function favStar(){const on=favList().includes(S.sym);return `<button id="favb" class="favb${on?' on':''}" aria-label="${on?'הסר ממועדפים':'הוסף למועדפים'}" onclick="toggleFav(S.sym,event)">${on?'★':'☆'}</button>`}
 function spark(a){if(!a||a.length<2)return '';const w=44,h=22,lo=Math.min(...a),hi=Math.max(...a),r=hi-lo||1;
   const pts=a.map((v,i)=>`${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-lo)/r*(h-4)).toFixed(1)}`).join(' ');
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block"><polyline points="${pts}" fill="none" stroke="${a[a.length-1]>=a[0]?'#34d37a':'#ff6b6b'}" stroke-width="1.5"/></svg>`}
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block"><polyline points="${pts}" fill="none" stroke="${a[a.length-1]>=a[0]?'#4cb782':'#e0695f'}" stroke-width="1.5"/></svg>`}
 let LF='',LK='all';
 function setLK(k){LK=k;const y=scrollY;loadList().then(()=>scrollTo(0,y))}
 async function loadList(){
@@ -164,9 +164,9 @@ def build_html():
     i = s.index("async function api(path)")
     j = s.index("\n", i)
     s = s[:i] + SHIM + s[j:]
-    old_tabs = "[['sum','תמונה כוללת'],['short','טווח קצר · ימים'],['scan','סורק יומי'],['long','טווח ארוך · חודשים'],['live','מעקב חי על הציון'],['about','על המערכת ובדיקות']]"
+    old_tabs = "[['sum','מניה'],['scan','כל המניות'],['live','מעקב'],['about','מידע']]"
     assert old_tabs in s
-    s = s.replace(old_tabs, "[['sum','סיכום'],['list','כל המניות'],['long','טווח ארוך'],['live','מעקב חי'],['about','מידע']]")
+    s = s.replace(old_tabs, "[['sum','מניה'],['list','כל המניות'],['live','מעקב'],['about','מידע']]")
     a = "  if(S.tab=='sum'){await loadSum();return}"
     assert a in s
     s = s.replace(a, "  if(!['sum','list','long','live','about'].includes(S.tab))S.tab='sum';\n  if(S.tab=='list'){await loadList();return}\n" + a)
@@ -177,13 +177,13 @@ def build_html():
     a = "$('tk').innerHTML=`${S.sym}<span>${N('$'+f(c.price,2))} · <b class"
     assert s.count(a) == 1, "tk line"
     s = s.replace(a, "$('tk').innerHTML=`${favStar()}${S.sym}<span>${N('$'+f(c.price,2))} · <b class")
-    s = s.replace("</style></head>", ".favb{background:none;border:0;color:var(--mu);font-size:20px;line-height:1;padding:4px 6px;min-width:34px;min-height:34px;cursor:pointer}.favb.on{color:#f5b942}"
-                  ".ltab{width:100%}.ltab td{vertical-align:middle}.ltab td,.ltab th{padding:7px 2px}.pills{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}.pills button{flex:0 0 auto;border:1px solid var(--bd2);border-radius:999px;background:transparent;color:var(--tx);padding:8px 14px;min-height:40px;font-size:13.5px;white-space:nowrap}.pills button.on{background:var(--b);border-color:transparent;color:#04101f;font-weight:700}.pills button.on .mut{color:#04101f;opacity:.75}.ltab .favb{min-width:44px!important;min-height:44px;padding:2px}.ltab th{font-size:12px}@media(max-width:420px){.ltab{font-size:13px}}\n</style></head>", 1)
+    s = s.replace("</style></head>", ".favb{background:none;border:0;color:var(--mu);font-size:20px;line-height:1;padding:4px 6px;min-width:34px;min-height:34px;cursor:pointer}.favb.on{color:#d4a548}"
+                  ".ltab{width:100%}.ltab td{vertical-align:middle}.ltab td,.ltab th{padding:7px 2px}.pills{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}.pills button{flex:0 0 auto;border:1px solid var(--bd2);border-radius:999px;background:transparent;color:var(--tx);padding:8px 14px;min-height:40px;font-size:13.5px;white-space:nowrap}.pills button.on{background:var(--tx);border-color:transparent;color:var(--bg);font-weight:600}.pills button.on .mut{color:#0f1114;opacity:.75}.ltab .favb{min-width:44px!important;min-height:44px;padding:2px}.ltab th{font-size:12px}@media(max-width:420px){.ltab{font-size:13px}}\n</style></head>", 1)
     a = '<meta name="viewport" content="width=device-width,initial-scale=1">'
     assert a in s
     s = s.replace(a, a + '\n<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">'
                   '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
-                  '<meta name="apple-mobile-web-app-title" content="מכ״ם"><meta name="theme-color" content="#0b111a">')
+                  '<meta name="apple-mobile-web-app-title" content="מכ״ם"><meta name="theme-color" content="#141619">')
     s = s.replace("מתרענן כל דקה", "מתעדכן כמה פעמים ביום")
     s = s.replace("</style></head>", "@media(max-width:700px){.top{position:static;padding:8px 12px}}\n</style></head>", 1)
     return s
@@ -192,14 +192,14 @@ def build_html():
 def icons():
     from PIL import Image, ImageDraw
     for n in (192, 512):
-        im = Image.new("RGB", (n, n), "#0b111a")
+        im = Image.new("RGB", (n, n), "#141619")
         d = ImageDraw.Draw(im)
         w = n // 9
         bars = [(0.18, 0.55), (0.36, 0.40), (0.54, 0.62), (0.72, 0.28)]
         for k, (x, top) in enumerate(bars):
-            col = "#34d37a" if k != 2 else "#ff6b6b"
+            col = "#4cb782" if k != 2 else "#e0695f"
             d.rounded_rectangle([x * n, top * n, x * n + w, 0.82 * n], radius=w // 3, fill=col)
-        d.line([(0.14 * n, 0.5 * n), (0.38 * n, 0.33 * n), (0.58 * n, 0.45 * n), (0.86 * n, 0.18 * n)], fill="#5aa2ff", width=max(3, n // 40))
+        d.line([(0.14 * n, 0.5 * n), (0.38 * n, 0.33 * n), (0.58 * n, 0.45 * n), (0.86 * n, 0.18 * n)], fill="#7da3d9", width=max(3, n // 40))
         im.save(SITE / f"icon-{n}.png")
 
 
@@ -233,7 +233,7 @@ def main():
     (SITE / "index.html").write_text(build_html(), encoding="utf-8")
     (SITE / "manifest.json").write_text(json.dumps({
         "name": "מכ״ם הסתברות", "short_name": "מכ״ם", "start_url": ".", "display": "standalone", "dir": "rtl", "lang": "he",
-        "background_color": "#0b111a", "theme_color": "#0b111a",
+        "background_color": "#141619", "theme_color": "#141619",
         "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}, ensure_ascii=False), encoding="utf-8")
     (SITE / ".nojekyll").write_text("")
