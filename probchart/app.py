@@ -1836,12 +1836,12 @@ function spHTML(sp){
   if(!sp||sp.error||!sp.h)return '';
   const H=[['1','מחר'],['5','5 ימי מסחר'],['10','10 ימי מסחר']],pc=x=>N(f(x*100,0)+'%'),sp1=sp.h['5']||{};
   const rows=H.map(([h,l])=>{const x=sp.h[h];if(!x||x.error)return '';
-    const q=x.range;return `<tr><td>${l}</td><td><b>${pc(x.p_final)}</b></td><td>${pc(x.ci[0])} עד ${pc(x.ci[1])}</td><td>${q?N(sg(q['0.1']*100)+f(q['0.1']*100,1)+'%')+' עד '+N(sg(q['0.9']*100)+f(q['0.9']*100,1)+'%'):'--'}</td><td>${x.sample_grade}</td></tr>`}).join('');
+    const q=x.range,nw=s=>`<span style="white-space:nowrap">${s}</span>`;return `<tr><td>${l}<div class="mut" style="font-size:12px">מדגם ${x.sample_grade}</div></td><td><b style="font-size:17px">${pc(x.p_final)}</b><div class="mut" style="font-size:12px">${nw('בערך '+N(f(x.ci[0]*100,0)+'%–'+f(x.ci[1]*100,0)+'%'))}</div></td><td>${q?nw(N(sg(q['0.1']*100)+f(q['0.1']*100,1)+'%'))+' עד '+nw(N(sg(q['0.9']*100)+f(q['0.9']*100,1)+'%')):'--'}</td></tr>`}).join('');
   const t=(sp.h['1']||sp1).touch_hist,s=(sp.h['1']||sp1).touch_sim,tp=(sp.h['1']||sp1).touch_params;
   const st=sp1.state;
   return `<section class="card sec"><h2>סיכוי לעלייה לפי ההיסטוריה של המניה</h2>
-   <p class="sub">מחושב משיעור העלייה בפועל של ${S.sym} בעבר (אותו אופק), עם טווח ביטחון. נבדק בהליך walk-forward על 150 מניות: מדדי מצב נוספים לא שיפרו את זה, לכן זו התשובה הכנה.</p>
-   <div style="overflow-x:auto"><table><thead><tr><th>אופק</th><th>סיכוי לעלייה</th><th>טווח ביטחון 95%</th><th>טווח תשואה סביר (10%–90%)</th><th>איכות המדגם</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <p class="sub">מחושב משיעור העלייה בפועל של ${S.sym} בעבר (אותו אופק), עם הטווח שבו האחוז האמיתי כנראה נמצא. נבדק על 150 מניות ועל נתוני עבר שלא שימשו לבנייה: שום שיטה אחרת לא עקפה אותו, לכן זו התשובה הכנה.</p>
+   <div style="overflow-x:auto"><table><thead><tr><th>תוך</th><th>סיכוי לעלייה</th><th>תשואה רגילה<div class="mut" style="font-weight:400;font-size:11.5px">8 מתוך 10 פעמים</div></th></tr></thead><tbody>${rows}</tbody></table></div>
    ${t&&tp?`<div class="kgrid" style="margin-top:12px">
      <div class="kt"><span>יעד ${N('+'+f(tp.up*100,1)+'%')} לפני סטופ ${N('-'+f(tp.dn*100,1)+'%')} (תוך ${N(tp.N)} ימים)</span><b class="up">${pc(t.p_up_first)}</b><i>לפי ההיסטוריה של המניה</i></div>
      <div class="kt"><span>הסטופ נפגע קודם</span><b class="dn">${pc(t.p_dn_first)}</b><i>אותו יום = נחשב סטופ</i></div>

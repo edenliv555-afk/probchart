@@ -100,8 +100,8 @@ async function api(path){try{
 (function(){try{
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||localStorage.pcinst||!matchMedia('(max-width:700px)').matches)return;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),d=document.createElement('div');
-  d.className='caution';d.style.cssText='margin:8px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between';
-  d.innerHTML=`<span>להתקנה כאפליקציה: ${ios?'בספארי לחץ על כפתור השיתוף ואז "הוסף למסך הבית"':'בכרום לחץ על ⋮ ואז "הוספה למסך הבית"'}.</span><button id="instx" style="min-width:44px;min-height:36px">הבנתי</button>`;
+  d.className='mut';d.style.cssText='margin:4px 12px;display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:12.5px;border-bottom:1px solid var(--bd);padding-bottom:2px';
+  d.innerHTML=`<span>📲 להתקנה: ${ios?'שיתוף ← "הוסף למסך הבית"':'⋮ ← "הוספה למסך הבית"'}</span><button id="instx" aria-label="סגור" style="min-width:44px;min-height:44px;background:none;border:0;color:inherit;font-size:18px;padding:0">✕</button>`;
   document.querySelector('.titlebar').before(d);$('instx').onclick=()=>{d.remove();try{localStorage.pcinst=1}catch(e){}}
 }catch(e){}})();
 function unusualHTML(rows,safe){
@@ -146,10 +146,10 @@ async function loadList(){
        <td>${spark(r.spark)}</td><td class="${col(r.line)}" style="white-space:nowrap">${short(r.line)}<br><b>${N(sg(r.score)+f(r.score*100,0))}</b></td></tr>`).join('')||'<tr><td colspan="4" class="mut">לא נמצאו מניות</td></tr>'}</table>`,
     KF={all:['הכל',r=>true],buy:['נוטות לקנייה',r=>r.score>=0.2],sell:['נוטות למכירה',r=>r.score<=-0.2],fav:['★',r=>favList().includes(r.sym)],earn:['דוח קרוב',r=>r.earn]},
     rowsF=()=>{const q=LF.trim().toUpperCase(),k=(KF[LK]||KF.all)[1];return IDX.rows.filter(r=>k(r)&&(!q||r.sym.includes(q)||String(r.sector||'').toUpperCase().includes(q)))};
-  $('app').innerHTML=`<section class="card sec"><h2>כל המניות לפי הציון</h2><p class="sub">נתונים נכונים ל־<bdi dir="ltr">${String(IDX.updated).replace(/[&<>"']/g,"")}</bdi>. לחץ על מניה לפירוט.</p>
+  $('app').innerHTML=`<section class="card sec"><h2>כל המניות לפי הציון</h2>
    <input id="lf" type="search" value="${LF.replace(/[^A-Za-z0-9 .\-֐-׿]/g,'')}" placeholder="חיפוש מניה או סקטור" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:16px;text-transform:none;margin:4px 0 10px">
    ${favs.length?`<h3 style="margin:6px 0">★ המועדפים שלי</h3>${tbl(IDX.rows.filter(r=>favs.includes(r.sym)))}${(dead=>dead.length?`<div class="mut" style="margin:6px 0">כבר לא ברשימה: ${dead.map(s=>`<button class="favb on" onclick="toggleFav('${s}',event)" aria-label="הסר ממועדפים">★</button>${s}`).join(' ')} (הקש על הכוכב להסרה)</div>`:'')(favs.filter(s=>!IDX.rows.some(r=>r.sym==s)))}<h3 style="margin:16px 0 6px">כל המניות</h3>`:''}
-   <div class="seg" style="margin:0 0 10px;flex-wrap:wrap">${Object.entries(KF).map(([k,[l,fn]])=>`<button class="${LK==k?'on':''}" onclick="setLK('${k}')">${l} (${IDX.rows.filter(fn).length})</button>`).join('')}</div>
+   <div class="pills" role="group" aria-label="סינון">${Object.entries(KF).map(([k,[l,fn]])=>`<button class="${LK==k?'on':''}" aria-pressed="${LK==k}" onclick="setLK('${k}')">${l} <span class="mut">${IDX.rows.filter(fn).length}</span></button>`).join('')}</div>
    <div id="lrows">${tbl(rowsF())}</div>
    <div class="caution" style="margin-top:10px">⚠ = דוח רבעוני משוער בשבוע הקרוב. "קנייה" = ציון ‎+20 ומעלה, "מכירה" = ‎-20 ומטה. הנתונים מתעדכנים כל שעה בזמן המסחר ואחרי הסגירה. הציון לפי הספר, לא הוכח סטטיסטית, ואינו ייעוץ השקעות.</div></section>`+unusualHTML(IDX.rows,safe);
   $('st').textContent='נתונים נכונים ל־'+IDX.updated;showStale();
@@ -178,7 +178,7 @@ def build_html():
     assert s.count(a) == 1, "tk line"
     s = s.replace(a, "$('tk').innerHTML=`${favStar()}${S.sym}<span>${N('$'+f(c.price,2))} · <b class")
     s = s.replace("</style></head>", ".favb{background:none;border:0;color:var(--mu);font-size:20px;line-height:1;padding:4px 6px;min-width:34px;min-height:34px;cursor:pointer}.favb.on{color:#f5b942}"
-                  ".ltab{width:100%}.ltab td{vertical-align:middle}.ltab td,.ltab th{padding:7px 2px}.ltab .favb{min-width:44px!important;min-height:44px;padding:2px}.ltab th{font-size:12px}@media(max-width:420px){.ltab{font-size:13px}}\n</style></head>", 1)
+                  ".ltab{width:100%}.ltab td{vertical-align:middle}.ltab td,.ltab th{padding:7px 2px}.pills{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}.pills button{flex:0 0 auto;border:1px solid var(--bd2);border-radius:999px;background:transparent;color:var(--tx);padding:8px 14px;min-height:40px;font-size:13.5px;white-space:nowrap}.pills button.on{background:var(--b);border-color:transparent;color:#04101f;font-weight:700}.pills button.on .mut{color:#04101f;opacity:.75}.ltab .favb{min-width:44px!important;min-height:44px;padding:2px}.ltab th{font-size:12px}@media(max-width:420px){.ltab{font-size:13px}}\n</style></head>", 1)
     a = '<meta name="viewport" content="width=device-width,initial-scale=1">'
     assert a in s
     s = s.replace(a, a + '\n<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">'
