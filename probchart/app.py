@@ -1597,7 +1597,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 @media(max-width:1000px){.hero,.hero2,.two,.rel,.fund{grid-template-columns:1fr}}
 
 @media(max-width:700px){
- .top{position:static;padding:8px 12px}
+ .top{position:static;padding:6px 12px 6px;gap:6px 8px} .brand{font-size:15px;width:100%;gap:6px}.brand small{font-size:11.5px;margin-inline-start:auto} .top form{width:100%}.top form input{flex:1;min-width:0;width:auto}.top form .pri{min-width:64px;min-height:44px} #st{font-size:12px;width:100%;line-height:1.3} .titlebar{padding:10px 12px 0;gap:6px 12px}.tk{font-size:24px}
  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}
  .tabs button{flex:1 0 auto;white-space:nowrap;padding:10px 7px;min-height:44px}
  .two{grid-template-columns:minmax(0,1fr)!important}
