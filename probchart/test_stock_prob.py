@@ -170,3 +170,21 @@ def test_report_has_today_and_is_json_safe():
     r = sp.report(df)
     json.dumps(r, default=float)
     assert set(r["today"]) == {"z1", "vr", "pos52", "r1"} and set(r["h"]) == {"1", "5", "10"}
+
+
+def test_residual_z_removes_market_move():
+    rng = np.random.default_rng(3)
+    n = 400
+    rm = rng.normal(0, 0.01, n)
+    rs = 1.5 * rm + rng.normal(0, 0.005, n)
+    rm[-1] = -0.04          # market crash on the last day
+    rs[-1] = 1.5 * rm[-1]   # stock only moves with the market (beta 1.5)
+    idx = pd.bdate_range("2023-01-02", periods=n)
+    st, mk = pd.Series(100 * np.exp(np.cumsum(rs)), index=idx), pd.Series(100 * np.exp(np.cumsum(rm)), index=idx)
+    raw = sp.today_stats(st.to_numpy())["z1"]
+    r = sp.residual_z(st, mk)
+    assert abs(raw) > 4 and abs(r["zr"]) < 2 and abs(r["beta"] - 1.5) < 0.2
+    rs[-1] += 0.05          # now a real stock-specific move too
+    st2 = pd.Series(100 * np.exp(np.cumsum(rs)), index=idx)
+    assert sp.residual_z(st2, mk)["zr"] > 4
+    assert sp.residual_z(st.iloc[:50], mk.iloc[:50]) is None

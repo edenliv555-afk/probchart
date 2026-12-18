@@ -219,7 +219,26 @@ def today_stats(close, lam=0.94):
             "r1": float(c[-1] / c[-2] - 1)}
 
 
-def report(df, horizons=(1, 5, 10), touch_n=10):
+def residual_z(stock, mkt, lam=0.94, win=252):
+    """Market-neutral move of the LAST day. stock/mkt = Close Series with a date index.
+    beta = OLS slope of stock vs market daily log-returns over the `win` days BEFORE the last day (no look-ahead);
+    residual = r_stock - beta * r_mkt; z = last residual / EWMA vol of the residual known the day before.
+    Returns {"zr", "beta", "rr"} or None when there is too little overlapping data."""
+    j = pd.concat([np.log(pd.Series(stock)), np.log(pd.Series(mkt))], axis=1, join="inner").dropna().diff().dropna()
+    if len(j) < win // 2 + 2:
+        return None
+    rs, rm = j.iloc[:, 0].to_numpy(), j.iloc[:, 1].to_numpy()
+    h_s, h_m = rs[-win - 1:-1], rm[-win - 1:-1]
+    vm = np.var(h_m)
+    beta = float(np.cov(h_s, h_m, ddof=0)[0, 1] / vm) if vm > 0 else 0.0
+    res = pd.Series(rs - beta * rm)
+    vol = np.sqrt((res ** 2).ewm(alpha=1 - lam, adjust=False).mean()).to_numpy()
+    if not vol[-2] > 0:
+        return None
+    return {"zr": float(res.iloc[-1] / vol[-2]), "beta": beta, "rr": float(res.iloc[-1])}
+
+
+def report(df, horizons=(1, 5, 10), touch_n=10, mkt=None):
     """Everything the page needs for one stock, JSON-friendly. Barriers scale with the stock's own daily range:
     target = +2 x ATR%, stop = -1 x ATR% (ATR% = mean (High-Low)/Close over the last 14 days)."""
     c = df["Close"].to_numpy(float)
@@ -228,6 +247,8 @@ def report(df, horizons=(1, 5, 10), touch_n=10):
     atr = float(((df["High"] - df["Low"]) / df["Close"]).tail(14).mean())
     up, dn = round(2 * atr, 4), round(atr, 4)
     out = {"atr_pct": atr * 100, "h": {}, "today": today_stats(c)}
+    if mkt is not None and out["today"] is not None:  # market-neutral version of today's move (optional: needs the market Close series)
+        out["today"].update(residual_z(df["Close"], mkt) or {})
     for h in horizons:
         r = analyze(df, h=h, up=up, dn=dn, N=touch_n)
         if h != horizons[0] and "error" not in r:  # barrier results do not depend on h: keep them once
