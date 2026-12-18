@@ -17,7 +17,7 @@ All of the following, no exception:
 2. Statistic computed on **non-overlapping dates** only (every h-th date), so 5d and 10d outcomes are not double counted.
 3. Significance **|t| >= 3** (or Holm-adjusted p < 0.05 across the whole family of components x horizons), at **>= 2 horizons**, same sign.
 4. The effect beats the same-day reference (the mean forecast of all stocks that day), not just 50%.
-5. **the owner approves** the change. Claude never re-weights on its own.
+5. **Eden approves** the change. Claude never re-weights on its own.
 Anything weaker is reported as "no evidence either way", not as a finding. A component that fails is not deleted for failing early.
 
 ## 3. How the calibration board is read
@@ -29,5 +29,14 @@ Anything weaker is reported as "no evidence either way", not as a finding. A com
 - HOLDOUT (2025-08-24..2026-08-25) stays untouched; its single look was already spent on the baseline AUC (burn_log.md #6).
 - Everything above uses a 5-year window and one market regime: robustness by year and regime is weak by construction, not a project failure.
 
+## 5. Headline-probability experiment (pre-registered 2026-12-18, BEFORE running; TRAIN only <= 2024-08-09)
+Question: can a better base-rate estimator beat the stock's own all-history up-rate (reference A)? Candidates, all walk-forward (only outcomes known at the forecast date):
+B own rate, last 250 outcomes; C own rate, last 500 outcomes (changed from 750 before any result was seen: the first run produced 0 forecasts because TRAIN has only ~740 trading days); D own rate shrunk toward the other stocks' pooled rate (m=30 effective n); E own rate shrunk toward its sector's other stocks (sector pool needs >= 5 others, else pooled); F other stocks' pooled rate only.
+Metric: skill = 1 - Brier(candidate)/Brier(A) at h = 1, 3, 5, 10; month-clustered t (same rows for all).
+PASS for a candidate: skill > 0 AND t >= 3 at >= 2 of 4 horizons. 5 candidates x 4 horizons = 20 comparisons, all reported. Nothing is tuned after seeing results (m, windows fixed above). A pass still only goes to TEST after Eden's approval; it is never put on the site from TRAIN alone.
+
 ## Log of changes to this file
 - 2026-12-16: created.
+- 2026-12-18: added section 5 (headline-probability experiment) before running it.
+- 2026-12-18: section 5 candidate C window 750 -> 500 (first run was empty/NaN, no results seen).
+- 2026-12-18: bug fixes in the lean-score INPUTS, no weight change (from an independent audit): a missing (NaN) signal input was clipped to +1 and now counts as 0; exact ties (price = MA50, MA50 = MA200) count as neutral instead of bearish; the market signal uses the unrounded 20-day return sign. Rows logged before this date keep their old values.

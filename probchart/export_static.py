@@ -2,6 +2,7 @@
 Writes site/data/: one summary JSON per stock, index.json (all stocks ranked by lean score), leanlog.json.
 Appends the day's lean scores to live_log/lean_predictions.csv (append-only) and resolves matured outcomes."""
 import json
+import math
 import os
 import sys
 import time
@@ -11,8 +12,30 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
+import numpy as np  # noqa: E402
 import app as A  # noqa: E402
 import calib_live as CL  # noqa: E402
+
+
+def _clean(o):
+    """NaN/inf -> None, recursively (json.dumps would write bare NaN, which JSON.parse in the browser rejects)."""
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, float) and not math.isfinite(o):
+        return None
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
+    if isinstance(o, np.floating):
+        return _clean(float(o))
+    return o
+
+
+def _dumps(o, **kw):
+    return json.dumps(_clean(o), ensure_ascii=False, default=A._jdef, allow_nan=False, **kw)
 
 EXTRA = ["SPY", "QQQ", "IWM", "DIA"]
 WATCH = HERE / "watchlist.txt"  # one symbol per line: extra stocks to compute for the app (edit on github.com)
@@ -69,7 +92,7 @@ def main():
     for i, (s, r) in enumerate(results):
         if r is None:
             continue
-        (OUT / "s" / f"{s}.json").write_text(json.dumps(r, ensure_ascii=False, default=A._jdef, separators=(",", ":")), encoding="utf-8")
+        (OUT / "s" / f"{s}.json").write_text(_dumps(r, separators=(",", ":")), encoding="utf-8")
         L, c = r["lean"], r["c"]
         rows.append({"sym": s, "price": c["price"], "chg": c["chg"], "score": L["score"], "line": L["line"],
                      "earn": bool(L["earn_soon"]), "sector": (c.get("sect") or {}).get("sector"),
@@ -105,11 +128,11 @@ def main():
     lc = A.pd.Timestamp(t_start.date()) if (t_start.weekday() >= 5 or t_start.hour * 60 + t_start.minute >= 16 * 60 + 30) else A.pd.Timestamp(t_start.date()) - A.pd.Timedelta(days=1)
     if preds is not None:
         print(f"calib: resolved {CL.append_rows(of, CL.resolve(preds, rd(of), lambda s_: A.get_hist(s_), last_complete=lc, void=void))} outcomes")
-    (OUT / "calib.json").write_text(json.dumps(CL.report(preds, rd(of), void), ensure_ascii=False, default=A._jdef), encoding="utf-8")
-    (OUT / "leanlog.json").write_text(json.dumps(A.lean_report(), ensure_ascii=False, default=A._jdef), encoding="utf-8")
+    (OUT / "calib.json").write_text(_dumps(CL.report(preds, rd(of), void)), encoding="utf-8")
+    (OUT / "leanlog.json").write_text(_dumps(A.lean_report()), encoding="utf-8")
     rows.sort(key=lambda x: -x["score"])
     meta = {"updated": now.strftime("%Y-%m-%d %H:%M ET"), "bar": spy_last, "rows": rows}
-    (OUT / "index.json").write_text(json.dumps(meta, ensure_ascii=False, default=A._jdef), encoding="utf-8")
+    (OUT / "index.json").write_text(_dumps(meta), encoding="utf-8")
     print(f"done: {len(rows)} stocks in {time.time() - t0:.0f}s")
 
 
