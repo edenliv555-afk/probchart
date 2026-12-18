@@ -109,6 +109,31 @@ def touch_hist(high, low, close, up, dn, N):
             "p_neither": float(1 - up_first.mean() - dn_first.mean()), "n": int(m), "n_eff": m / N}
 
 
+def touch_hist_vn(high, low, close, k_up, k_dn, N, w=14):
+    """Like touch_hist, but the barriers of every past window are k x THAT day's own typical range (mean (High-Low)/Close of the
+    w days up to its entry, known at the entry close), so "+2 ranges before -1 range" is measured in comparable units across calm
+    and wild periods. Today's range is not applied to old windows. Needs w + N + 2 rows."""
+    H, L, C = (np.asarray(x, float) for x in (high, low, close))
+    n = len(C)
+    if n <= N + w + 1:
+        return None
+    rg = pd.Series((H - L) / C).rolling(w).mean().to_numpy()
+    m = n - N
+    Hw = sliding_window_view(H[1:], N)[:m]
+    Lw = sliding_window_view(L[1:], N)[:m]
+    ok = np.isfinite(rg[:m]) & (rg[:m] > 0)
+    c = C[:m, None]
+    uh = Hw >= c * (1 + k_up * rg[:m, None])
+    dh = Lw <= c * (1 - k_dn * rg[:m, None])
+    big = N + 1
+    fu = np.where(uh.any(1), uh.argmax(1), big)
+    fd = np.where(dh.any(1), dh.argmax(1), big)
+    upf, dnf = (fu < fd)[ok], ((fd <= fu) & (fd < big))[ok]
+    k = int(ok.sum())
+    return {"p_up_first": float(upf.mean()), "p_dn_first": float(dnf.mean()), "p_neither": float(1 - upf.mean() - dnf.mean()),
+            "n": k, "n_eff": k / N}
+
+
 def touch_sim(logret, up, dn, N, nsims=4000, block=5, seed=0, demean=True):
     """Same question by simulation: N-day paths made of random blocks of the stock's own daily log returns, closes only.
     demean=True removes the sample's average daily drift: the past drift of a 3-5 year window is one regime's luck, not a forecast."""
@@ -201,7 +226,13 @@ def analyze(df, h=5, asof=None, up=0.05, dn=0.03, N=10, m=30.0):
         "touch_hist": touch_hist(d["High"], d["Low"], c, up, dn, N),
         "touch_sim": touch_sim(np.diff(np.log(c)), up, dn, N),
         "touch_params": {"up": up, "dn": dn, "N": N},
+        "touch_vn": _vn(d, up, dn, N),
     }
+
+
+def _vn(d, up, dn, N):
+    atr = float(((d["High"] - d["Low"]) / d["Close"]).tail(14).mean())
+    return touch_hist_vn(d["High"], d["Low"], d["Close"], up / atr, dn / atr, N) if atr > 0 else None
 
 
 def today_stats(close, lam=0.94):
@@ -240,7 +271,8 @@ def residual_z(stock, mkt, lam=0.94, win=252):
 
 def report(df, horizons=(1, 5, 10), touch_n=10, mkt=None):
     """Everything the page needs for one stock, JSON-friendly. Barriers scale with the stock's own daily range:
-    target = +2 x ATR%, stop = -1 x ATR% (ATR% = mean (High-Low)/Close over the last 14 days)."""
+    target = +2 x R, stop = -1 x R, where R = mean (High-Low)/Close over the last 14 days (a plain range, smaller than the textbook
+    true ATR, which also counts gaps; the JSON key stays atr_pct for the page)."""
     c = df["Close"].to_numpy(float)
     if len(c) < 260:
         return {"error": "פחות מ-260 ימי מסחר"}
@@ -252,6 +284,6 @@ def report(df, horizons=(1, 5, 10), touch_n=10, mkt=None):
     for h in horizons:
         r = analyze(df, h=h, up=up, dn=dn, N=touch_n)
         if h != horizons[0] and "error" not in r:  # barrier results do not depend on h: keep them once
-            r.pop("touch_hist", None), r.pop("touch_sim", None)
+            r.pop("touch_hist", None), r.pop("touch_sim", None), r.pop("touch_vn", None)
         out["h"][str(h)] = r
     return out

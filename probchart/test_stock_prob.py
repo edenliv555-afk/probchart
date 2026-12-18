@@ -194,3 +194,19 @@ def test_residual_z_of_market_vs_itself_is_none():
     rng = np.random.default_rng(5)
     mk = pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.01, 400))), index=pd.bdate_range("2023-01-02", periods=400))
     assert sp.residual_z(mk, mk) is None
+
+
+def test_touch_hist_vn_scales_by_each_windows_own_range():
+    rng = np.random.default_rng(11)
+    n = 800
+    vol = np.where(np.arange(n) < 400, 0.004, 0.02)  # calm first half, wild second half
+    r = rng.normal(0, 1, n) * vol
+    c = 100 * np.exp(np.cumsum(r))
+    hi, lo = c * (1 + 1.5 * vol), c * (1 - 1.5 * vol)
+    # fixed % barriers sized on today's (wild) range: calm-era windows can never touch them, so history is biased low
+    fixed = sp.touch_hist(hi, lo, c, 0.06, 0.03, 10)
+    vn = sp.touch_hist_vn(hi, lo, c, 0.06 / 0.03, 0.03 / 0.03, 10)  # 2 ranges up, 1 range down (range ~ 0.03 = 2*1.5*vol)
+    assert fixed["p_up_first"] + fixed["p_dn_first"] < 0.9
+    assert vn["p_up_first"] + vn["p_dn_first"] > fixed["p_up_first"] + fixed["p_dn_first"]  # calm windows now count as real tests
+    assert vn["n"] > 0 and abs(vn["p_up_first"] + vn["p_dn_first"] + vn["p_neither"] - 1) < 1e-9
+    assert sp.touch_hist_vn(hi[:20], lo[:20], c[:20], 2, 1, 10) is None

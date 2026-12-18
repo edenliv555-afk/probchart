@@ -166,3 +166,12 @@ def test_pool_variant_shrinks_toward_pool_and_resolves_like_up():
     t0 = d.index[10].strftime("%Y-%m-%d")
     pr = pd.DataFrame([{"date": t0, "sym": "A", "kind": "uppool", "h": 1, "p": .5, "up": np.nan, "dn": np.nan}])
     assert cl.resolve(pr, None, lambda s: d)[0]["y"] == 1
+
+
+def test_make_records_logs_touch_vn_twin():
+    x1 = {"p_final": 0.55, "base": {"n_eff": 20.0}, "touch_hist": {"p_up_first": 0.3}, "touch_vn": {"p_up_first": 0.34},
+          "touch_params": {"up": 0.04, "dn": 0.02, "N": 10}}
+    rows = cl.make_records("2026-01-02", "A", {"h": {"1": x1}})
+    kinds = {r["kind"]: r["p"] for r in rows}
+    assert kinds["touch"] == 0.3 and kinds["touch_vn"] == 0.34
+    assert all(r["up"] == 0.04 for r in rows if r["kind"].startswith("touch"))

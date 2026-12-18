@@ -32,6 +32,9 @@ def make_records(date, sym, sp):
         tp = x1["touch_params"]
         rows.append({"date": str(date), "sym": sym, "kind": "touch", "h": int(tp["N"]), "p": round(float(x1["touch_hist"]["p_up_first"]), 4),
                      "up": tp["up"], "dn": tp["dn"]})
+        if x1.get("touch_vn"):  # same barriers today, but history measured in each window's own range units (experimental twin of "touch")
+            rows.append({"date": str(date), "sym": sym, "kind": "touch_vn", "h": int(tp["N"]), "p": round(float(x1["touch_vn"]["p_up_first"]), 4),
+                         "up": tp["up"], "dn": tp["dn"]})
     return rows
 
 
