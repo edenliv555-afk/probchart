@@ -113,7 +113,7 @@ function unusualHTML(rows,safe){
   const spy=rows.find(r=>r.sym=='SPY'),ms=spy&&spy.chg!=null?Math.log(1+spy.chg/100):null;
   const zx=r=>{if(r.sym=='SPY')return r.z1;if(r.zr!=null)return r.zr;  // residual z from stock_prob when published
   if(r.z1==null||r.chg==null||Math.abs(r.z1)<0.5)return null;const l=Math.log(1+r.chg/100),v=l/r.z1;return v>0?(ms==null||r.sym=='SPY'?r.z1:(l-(r.beta!=null?r.beta:1)*ms)/v):null};  // beta from the index when published, else 1
-  const mv=rows.map(r=>({r,z:zx(r)})).filter(o=>o.z!=null&&Math.abs(o.z)>=2.5).sort((a,b)=>Math.abs(b.z)-Math.abs(a.z)).map(({r,z})=>{const d=ms!=null&&r.sym!='SPY'?r.chg-(r.beta!=null?r.beta:1)*spy.chg:null;return chip(r,sg(r.chg)+f(r.chg,1)+'%'+(d!=null?' ('+sg(d)+f(d,1)+' מול השוק)':''),z>=0?'up':'dn')});
+  const mv=rows.filter(r=>r.sym!='SPY').map(r=>({r,z:zx(r)})).filter(o=>o.z!=null&&Math.abs(o.z)>=2.5).sort((a,b)=>Math.abs(b.z)-Math.abs(a.z)).map(({r,z})=>{const d=ms!=null&&r.sym!='SPY'?r.chg-(r.beta!=null?r.beta:1)*spy.chg:null;return chip(r,sg(r.chg)+f(r.chg,1)+'%'+(d!=null?' ('+sg(d)+f(d,1)+' מול השוק)':''),z>=0?'up':'dn')});
   const vs=rows.filter(r=>r.vr!=null&&r.vr>=1.5).sort((a,b)=>b.vr-a.vr).map(r=>chip(r,'×'+f(r.vr,1)));
   const hi=rows.filter(r=>r.pos52!=null&&r.pos52>=0.98).map(r=>chip(r,'ליד השיא','up')),lo=rows.filter(r=>r.pos52!=null&&r.pos52<=0.02).map(r=>chip(r,'ליד השפל','dn'));
   const er=rows.filter(r=>r.earn).map(r=>chip(r,'דוח'));
@@ -122,7 +122,7 @@ function unusualHTML(rows,safe){
    ${grp('דוח רבעוני ב-7 ימי המסחר הקרובים','התנודה סביב דוח גדולה בדרך כלל מהרגיל',er)}
    ${grp('תנועה חריגה היום','המניה זזה 2.5 סטיות תקן ומעלה מעבר לתנועת השוק, ביחס לתנודתיות הרגילה שלה. יום שבו הכל עולה עם השוק לא נחשב חריג',mv)}
    ${grp('קפיצת תנודתיות','התנודתיות האחרונה פי 1.5 ומעלה מהרגיל שלה בשנה האחרונה',vs)}
-   ${grp('בקצה הטווח של 52 שבועות','במרחק עד 2% מהשיא או מהשפל של השנה האחרונה (לפי מחירי סגירה)',hi.concat(lo))}</section>`;
+   ${grp('בקצה הטווח של 52 שבועות','ב-2% העליונים או התחתונים של הטווח בין השפל לשיא של השנה האחרונה (לפי מחירי סגירה)',hi.concat(lo))}</section>`;
 }
 function favList(){try{return JSON.parse(localStorage.favs||'[]').filter(x=>/^[A-Z0-9.\-]{1,8}$/.test(x))}catch(e){return []}}
 function drawChips(){const L=favList(),DEF=['AAPL','NVDA','TSLA','MSFT','AMZN','META','SPY','QQQ'];$('chips').innerHTML=[...L,...DEF.filter(x=>!L.includes(x))].slice(0,12).map(s=>`<button onclick="S.sym='${s}';load()">${s}</button>`).join('')}

@@ -180,3 +180,29 @@ def test_short_target_never_below_zero():
     c["sma50"], c["sma200"], c["stats"]["lo52"], c["stats"]["hi52"] = [None], [None], None, 6.0
     q = run_js(f"planCalc({json.dumps(c)})")
     assert q["t1"] > 0 and q["t2"] > 0 and q["t2"] <= q["t1"] < q["P"] < q["stop"]
+
+
+def test_no_plan_without_volatility():
+    q = run_js(f"planCalc({json.dumps(_card(0.6, atr_pct=0))})")
+    assert q["dir"] == 0 and "rr" not in q  # neutral branch: no stop/target/size from a zero risk
+
+
+def test_long_stop_never_below_five_percent_of_price():
+    q = run_js(f"planCalc({json.dumps(_card(0.6, price=1.0, atr_pct=60.0))})")
+    assert q["dir"] == 1 and q["stop"] >= 0.05 - 1e-12 and abs(q["rk"] - (1.0 - q["stop"])) < 1e-12
+
+
+def test_short_targets_from_levels_floored():
+    c = _card(-0.6, price=4.0, atr_pct=14.0, levels={"res20": 5.35})
+    c["stats"]["lo52"] = 0.10
+    q = run_js(f"planCalc({json.dumps(c)})")
+    assert q["dir"] == -1 and q["t1"] >= 0.2 - 1e-12 and q["t2"] >= 0.2 - 1e-12 and q["t2"] <= q["t1"] + 1e-12
+
+
+def test_page_formatter_has_no_negative_zero():
+    page = _page()
+    i = page.index("f=(x,d=1)=>")
+    j = page.index("};", i) + 2
+    code = "const " + page[i:j] + "\nconsole.log(JSON.stringify([f(-0.04),f(-0.04,2),f(-0.4),f(0.04),f(null)]))"
+    out = subprocess.run([NODE], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert json.loads(out.stdout) == ["0.0", "-0.04", "-0.4", "0.0", "--"]

@@ -1636,7 +1636,7 @@ h2.shd::after,.shd h2::after{content:' ▾';color:var(--mu);font-size:13px}
 </div>
 <main id="app"><div class="skeleton"></div><div class="skeleton" style="height:300px"></div></main>
 <script>
-const $=id=>document.getElementById(id), f=(x,d=1)=>x==null?'--':Number(x).toFixed(d);
+const $=id=>document.getElementById(id), f=(x,d=1)=>{if(x==null)return '--';const s=Number(x).toFixed(d);return /^-0(\.0*)?$/.test(s)?s.slice(1):s};
 const HZ=[[1,'יום'],[3,'3 ימים'],[5,'5 ימים'],[10,'10 ימים']], DZ=[[180,'חצי שנה'],[365,'שנה'],[730,'שנתיים'],[1825,'5 שנים']];
 const TICK=/^[A-Z0-9.\-]{1,10}$/;
 const S={sym:TICK.test(localStorage.sym||'')?localStorage.sym:'AAPL',h:+(localStorage.h||5),days:+(localStorage.days||365),tab:localStorage.tab||'sum',sdays:+(localStorage.sdays||365),tf:localStorage.tf||'1D'};
@@ -1777,7 +1777,7 @@ function histTP(c,dir,sp,tp,NH){
 }
 function planCalc(c){
   const P=c.price,A=c.stats.atr*P/100,lv=c.levels||{},v6=c.vol60||{},last=a=>{if(!a)return null;for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null};
-  const sc=c.lean.score,dir=sc>=0.2?1:(sc<=-0.2?-1:0);
+  const sc=c.lean.score,dir=!(A>0)?0:(sc>=0.2?1:(sc<=-0.2?-1:0));
   const sup=[['תמיכה 20 יום',lv.sup20],['תמיכה 60 יום',lv.sup60],['תחתית אזור הערך',v6.val],['ממוצע 50',last(c.sma50)],['ממוצע 200',last(c.sma200)],['שפל 52 שבועות',c.stats.lo52]].filter(x=>x[1]!=null);
   const res=[['התנגדות 20 יום',lv.res20],['התנגדות 60 יום',lv.res60],['ראש אזור הערך',v6.vah],['POC',v6.poc],['שיא 52 שבועות',c.stats.hi52]].filter(x=>x[1]!=null);
   const all=sup.concat(res),
@@ -1789,10 +1789,10 @@ function planCalc(c){
   let stop=lvl?lvl[1]-dir*0.5*A:P-dir*2*A,why=lvl?`${dir>0?'מתחת ל':'מעל '}${lvl[0]} (${N('$'+f(lvl[1],2))}) עם מרווח`:'2 ATR מהמחיר (אין רמה קרובה)';
   let rk=Math.abs(P-stop);
   if(rk<A){stop=P-dir*A;rk=A;why='מינימום 1 ATR, כדי שתנודה רגילה לא תפיל';}
-  if(rk>4*A){stop=P-dir*2.5*A;rk=2.5*A;why='הרמה רחוקה מדי, הוגבל ל-2.5 ATR';}
+  if(rk>4*A){stop=P-dir*2.5*A;rk=2.5*A;why='הרמה רחוקה מדי, הוגבל ל-2.5 ATR';} if(dir>0&&stop<0.05*P){stop=0.05*P;rk=P-stop;why='מחיר לא יורד מתחת ל-0: הוגבל ל-5% מהמחיר';}
   const fl=x=>dir<0?Math.max(x,0.05*P):x;  // a short target cannot be at or below $0
-  const side=dir>0?above:below,tl=side[0],t1=tl?tl[1]:fl(P+dir*2*rk),t2l=side.find(x=>dir*(x[1]-t1)>0.5*A);
-  const t2=t2l?t2l[1]:fl(P+dir*Math.max(3*rk,Math.abs(t1-P)*1.5)),rr=Math.abs(t1-P)/rk;
+  const side=dir>0?above:below,tl=side[0],t1=tl?fl(tl[1]):fl(P+dir*2*rk),t2l=side.find(x=>dir*(x[1]-t1)>0.5*A);
+  const t2=t2l?fl(t2l[1]):fl(P+dir*Math.max(3*rk,Math.abs(t1-P)*1.5)),rr=Math.abs(t1-P)/rk;
   const E=(t1+2*stop)/3,NH=20,ht=histTP(c,dir,rk/P,Math.abs(t1-P)/P,NH),be=1/(1+rr);
   return Object.assign(base,{stop,why,rk,tl,t1,t2l,t2,rr,E,NH,ht,be});
 }
@@ -1821,10 +1821,10 @@ function planHTML(c){
    <div class="kt"><span>יעד 1</span><b class="up">${D(t1)}</b><i>${pct((t1/P-1)*100)} · ${tl?'הרמה הראשונה בדרך: '+tl[0]:'אין רמה בדרך: פי 2 מהסיכון'}</i></div>
    <div class="kt"><span>יעד 2</span><b class="up">${D(t2)}</b><i>${pct((t2/P-1)*100)} · ${t2l?t2l[0]:'אין רמה בדרך, לפי יחס'}</i></div>
    <div class="kt"><span>הפסד : רווח</span><b class="${rrTone[0]}"><bdi dir="ltr">1 : ${f(rr,1)}</bdi></b><i>${rrTone[1]} · כדי להרוויח צריך שהיעד יגיע ראשון ביותר מ-${N(f(be*100,0)+'%')} מהפעמים</i></div>
-   <div class="kt"><span>בעבר: היעד הגיע לפני הסטופ</span><b class="${ht&&ht.pw!=null?(ht.pw>be?'up':'dn'):''}">${ht&&ht.pw!=null?N(f(ht.pw*100,0)+'%'):'--'}</b><i>${ht?`מתוך העסקאות שהגיעו לאחד מהשניים · ב-${N(f(ht.pn*100,0)+'%')} אף אחד לא נגע תוך ${NH} ימים`:'פחות מ-10 חלונות בלתי-תלויים: אין מספיק היסטוריה'}</i></div>
+   <div class="kt"><span>בעבר: היעד הגיע לפני הסטופ</span><b class="${ht&&ht.pw!=null?(ht.pw>be&&ht.ev>0?'up':(ht.pw<be&&ht.ev<0?'dn':'')):''}">${ht&&ht.pw!=null?N(f(ht.pw*100,0)+'%'):'--'}</b><i>${ht?`מתוך העסקאות שהגיעו לאחד מהשניים · ב-${N(f(ht.pn*100,0)+'%')} אף אחד לא נגע תוך ${NH} ימים`:'פחות מ-10 חלונות בלתי-תלויים: אין מספיק היסטוריה'}</i></div>
    <div class="kt"><span>תוחלת לפי ההיסטוריה</span><b class="${evTone[0]}">${ht?N(sg(ht.ev)+f(ht.ev,2)+'R'):'--'}</b><i>${evTone[1]}${ht?` · טווח ${N(sg(ht.lo)+f(ht.lo,2))} עד ${N(sg(ht.hi)+f(ht.hi,2))}R · ${evTone[2]}`:''}</i></div>
    <div class="kt"><span>כמה מניות</span><b>${N(sh.toLocaleString())}</b><i>${N('$'+Math.round(pos).toLocaleString())} = ${N(f(pos/acct*100,0)+'%')} מהתיק</i></div>
-   <div class="kt"><span>הפסד מקסימלי בסטופ</span><b class="dn">${N('$'+Math.round(loss).toLocaleString())}</b><i>${N(f(risk,2)+'%')} מהתיק</i></div>
+   <div class="kt"><span>הפסד מקסימלי בסטופ</span><b class="dn">${N('$'+Math.round(loss).toLocaleString())}</b><i>${N(f(loss/acct*100,2)+'%')} מהתיק${loss/acct*100<risk-0.005?' · פחות מהסיכון שבחרת, כי אין בתיק כסף ליותר מניות':''}</i></div>
    <div class="kt"><span>הגדרות</span><i style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">תיק $<input id="pacct" type="number" inputmode="decimal" value="${acct}" style="width:90px;font-size:16px;padding:4px 6px;text-transform:none" onchange="setPlan()"> סיכון %<input id="prisk" type="number" inputmode="decimal" step="0.25" value="${risk}" style="width:64px;font-size:16px;padding:4px 6px" onchange="setPlan()"></i></div></div>
    ${rr<1.2&&dir*(E-stop)>0&&dir*(P-E)>0?`<div class="msg" style="text-align:right;margin-top:10px">כניסה טובה יותר לפי הספר: ${dir>0?'לחכות לירידה ל':'לחכות לעלייה ל'}<b>${D(E)}</b> (${pct((E/P-1)*100)}). שם, עם אותו סטופ ויעד, היחס הוא 1:2.</div>`:''}
    ${c.lean.earn_soon?'<div class="earnw" style="margin-top:10px">⚠ דוח רבעוני צפוי בשבוע הקרוב: המחיר יכול לקפוץ מעבר לסטופ. לשקול להקטין כמות או לחכות לאחרי הדוח.</div>':''}
