@@ -1365,6 +1365,9 @@ def lean_report():
         g = g.copy()
         # return beyond what the market move explains for this stock (beta x SPY): high-beta stocks do not "win" on up days
         g["ex"] = g["ret"] - g["beta"] * g["spy_ret"]
+        # and net of the whole list's average that day: the list is equal-weight and SPY cap-weight, so a gap between them
+        # (mega-caps leading) would push every bucket the same way and look like skill. The rank IC is unaffected.
+        g["ex"] = g["ex"] - g.groupby("date")["ex"].transform("mean")
         g["uday"] = g.groupby("date")["up"].transform("mean")  # share of the whole list that rose that day = chance level
         keep = set(sorted(g["date"].unique())[::max(1, int(h))])  # non-overlapping dates for t
         rows = []
@@ -1395,11 +1398,12 @@ def lean_report():
     # one check mark rule for every component x horizon shown: two-sided 5% after Bonferroni, at least 20 independent days
     from scipy.stats import t as _tdist
     allr = [r for v in out["by_h"].values() for r in v["sigs"]]
+    m_ = sum(1 for r in allr if r.get("kind", "stock") == "stock") or 1  # market-wide rows never get a mark: not counted
     for r in allr:
-        need = float(_tdist.ppf(1 - 0.05 / (2 * max(1, len(allr))), r["ind"] - 1)) if r.get("ind", 0) >= 20 else None
+        need = float(_tdist.ppf(1 - 0.05 / (2 * m_), r["ind"] - 1)) if r.get("ind", 0) >= 20 else None
         r["t_need"] = round(need, 2) if need else None
         r["verdict"] = None if (need is None or r["ic_t"] is None) else ("ok" if r["ic_t"] >= need else ("inv" if r["ic_t"] <= -need else None))
-    out["n_tests"] = len(allr)
+    out["n_tests"] = m_
     return out
 
 
@@ -1700,11 +1704,11 @@ async function loadLean(){
   const cb=await api('/api/calib');
   const H={'1':'יום אחד','5':'5 ימים (שבוע)','10':'10 ימים (שבועיים)'};
   const col=k=>k.includes('קנייה')?'up':(k.includes('מכירה')?'dn':'');
-  const tc=r.today_counts||{},hs0=Object.keys(r.by_h||{}),hx=hs0.length?r.by_h[hs0.sort((a,b)=>b-a)[0]]:null;
+  const tc=r.today_counts||{},hs0=Object.keys(r.by_h||{}).sort((a,b)=>b-a),hx=hs0.length?r.by_h[hs0.find(k=>(r.by_h[k].ic_ind||0)>=20)||hs0[hs0.length-1]]:null;
   const ans=!hx?'עוד אין תשובה. התוצאה הראשונה תופיע יום מסחר אחד אחרי הרישום, ותשובה אמינה צריכה בערך חודשיים.':
     ((hx.ic_ind||0)<20?`מוקדם מדי לקבוע: יש ${N(hx.ic_ind||0)} ימים בלתי-תלויים מתוך 20 שצריך לפחות.`:
     (hx.ic_t>=3&&hx.ic>0?'עד עכשיו הציון עובד: מניות עם ציון גבוה הצליחו יותר משאר המניות.':
-    (hx.ic_t<=-3?'עד עכשיו הציון הפוך: מניות עם ציון גבוה הצליחו פחות משאר המניות.':'עד עכשיו אין הוכחה שהציון עובד: התוצאות קרובות למה שהיה יוצא במקרה.')));
+    (hx.ic_t<=-3&&hx.ic<0?'עד עכשיו הציון הפוך: מניות עם ציון גבוה הצליחו פחות משאר המניות.':'עד עכשיו אין הוכחה שהציון עובד: התוצאות קרובות למה שהיה יוצא במקרה.')));
   let html=`<section class="card sec"><h2>האם הציון "נטייה לקנייה / למכירה" עובד בפועל?</h2>
    <div class="pline" style="margin:0 0 10px"><b>התשובה כרגע:</b> ${ans}</div>
    <p class="sub">כל יום מסחר ב-16:20 (שעון ניו יורק) המערכת שומרת את הציון של כ-150 המניות, ואחרי יום, 5 ימים ו-10 ימים בודקת מה קרה בפועל. שום שורה לא נמחקת: טעות מתוקנת רק בשורה חדשה ובקובץ פסילה גלוי (16.12.2026 נפסל: הציון חושב עם מחיר מהמסחר שאחרי הסגירה). זה המבחן האמיתי, על עתיד שלא ראינו.</p>
@@ -1715,7 +1719,7 @@ async function loadLean(){
     html+=`<section class="card sec"><h2>אחרי ${H[h]||h+' ימים'}</h2><p class="sub">${N(x.matured)} תוצאות מ-${N(x.days)} ימי מסחר. כל המניות יחד: עלו ${N(x.all_up+'%')}, תשואה ממוצעת ${N(sg(x.all_ret)+f(x.all_ret,2)+'%')}.${x.unresolved>0?` ${N(x.unresolved)} תחזיות הבשילו אבל לא נבדקו (חסר יום מסחר בנתונים של המניה), והן לא בחישוב.`:''} מ-17.12.2026 התשואה כוללת דיבידנדים (מחירים מתואמים); לפני כן רק שינוי מחיר.</p>
      <table><tr><th>הציון באותו יום</th><th>כמה פעמים</th><th>% שעלו</th><th>תשואה ממוצעת</th><th>מעבר לשוק*</th></tr>
      ${x.rows.map(y=>`<tr><td class="${col(y.line)}"><b>${y.line}</b></td><td>${N(y.n)}<div class="mut">${N(y.days)} ימים</div></td><td>${N(y.up+'%')}<div class="mut">במקרה: ${N(y.base+'%')}</div></td><td class="${y.ret>=0?'up':'dn'}">${N(sg(y.ret)+f(y.ret,2)+'%')}</td><td class="${y.ex>=0?'up':'dn'}">${N(sg(y.ex)+f(y.ex,2)+'%')}${y.t!=null?`<div class="mut">t ${N(f(y.t,1))}</div>`:''}</td></tr>`).join('')}</table>
-     <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות מעל "במקרה" ובפלוס ב"מעבר לשוק", ו"נטייה חזקה למכירה" הפוך, באופן עקבי לאורך זמן. *מעבר לשוק = תשואת המניה פחות מה שתנועת השוק מסבירה לה (בטא × SPY), כדי שמניות תנודתיות לא "ינצחו" סתם ביום עולה. הממוצעים מחושבים קודם לכל יום ואז בין הימים, כי מניות באותו יום זזות יחד. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה מעבר לשוק: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים${x.ic_t!=null?`, t ${N(f(x.ic_t,1))} על ${N(x.ic_ind)} ימים בלתי-תלויים`:''}; 0 = אין קשר).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`;
+     <div class="caution" style="margin-top:10px">איך לקרוא: אם הציון עובד, "נטייה חזקה לקנייה" צריכה להיות מעל "במקרה" ובפלוס ב"מעבר לשוק", ו"נטייה חזקה למכירה" הפוך, באופן עקבי לאורך זמן. *מעבר לשוק = תשואת המניה פחות מה שתנועת השוק מסבירה לה (בטא × SPY), ופחות הממוצע של כל המניות ברשימה באותו יום, כדי שמניות תנודתיות או יום שבו כל הרשימה זזה יחד לא ייראו כמו הצלחה של הציון. הממוצעים מחושבים קודם לכל יום ואז בין הימים, כי מניות באותו יום זזות יחד. ${x.ic!=null?`מתאם דירוג ממוצע בין הציון לתשואה מעבר לשוק: ${N(sg(x.ic)+f(x.ic,3))} (על פני ${N(x.ic_days)} ימים${x.ic_t!=null?`, t ${N(f(x.ic_t,1))} על ${N(x.ic_ind)} ימים בלתי-תלויים`:''}; 0 = אין קשר).`:''} מעט ימים = רעש, אל תסיק מסקנות לפני חודש-חודשיים.</div></section>`;
     const sg2=(x.sigs||[]);
     if(sg2.length){const E=v=>String(v).replace(/[&<>"']/g,''),ok=v=>v==null?'':(v>=0.03?'up':(v<=-0.03?'dn':'')),bar=v=>v==null?'':`<span style="display:inline-block;height:8px;width:${Math.min(60,Math.abs(v)*600)}px;background:${v>=0?'var(--g)':'var(--r)'};border-radius:3px;vertical-align:middle"></span>`;
       html+=`<section class="card sec"><h2>מי מהרכיבים צופה נכון? (אחרי ${H[h]||h+' ימים'})</h2>

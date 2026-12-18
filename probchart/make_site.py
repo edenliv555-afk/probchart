@@ -111,9 +111,9 @@ function unusualHTML(rows,safe){
   // the stock's usual daily volatility is recovered from z1 (= today's log move / that volatility); the move beyond the
   // market (stock - SPY) is measured in it, so a day when everything rises with the market is not "unusual"
   const spy=rows.find(r=>r.sym=='SPY'),ms=spy&&spy.chg!=null?Math.log(1+spy.chg/100):null;
-  const zx=r=>{if(r.zr!=null)return r.zr;  // residual z from stock_prob when published
+  const zx=r=>{if(r.sym=='SPY')return r.z1;if(r.zr!=null)return r.zr;  // residual z from stock_prob when published
   if(r.z1==null||r.chg==null||Math.abs(r.z1)<0.5)return null;const l=Math.log(1+r.chg/100),v=l/r.z1;return v>0?(ms==null||r.sym=='SPY'?r.z1:(l-(r.beta!=null?r.beta:1)*ms)/v):null};  // beta from the index when published, else 1
-  const mv=rows.map(r=>({r,z:zx(r)})).filter(o=>o.z!=null&&Math.abs(o.z)>=2.5).sort((a,b)=>Math.abs(b.z)-Math.abs(a.z)).map(({r})=>chip(r,sg(r.chg)+f(r.chg,1)+'%'+(ms!=null&&r.sym!='SPY'?' ('+sg(r.chg-spy.chg)+f(r.chg-spy.chg,1)+' מול השוק)':''),r.chg-(spy?spy.chg:0)>=0?'up':'dn'));
+  const mv=rows.map(r=>({r,z:zx(r)})).filter(o=>o.z!=null&&Math.abs(o.z)>=2.5).sort((a,b)=>Math.abs(b.z)-Math.abs(a.z)).map(({r,z})=>{const d=ms!=null&&r.sym!='SPY'?r.chg-(r.beta!=null?r.beta:1)*spy.chg:null;return chip(r,sg(r.chg)+f(r.chg,1)+'%'+(d!=null?' ('+sg(d)+f(d,1)+' מול השוק)':''),z>=0?'up':'dn')});
   const vs=rows.filter(r=>r.vr!=null&&r.vr>=1.5).sort((a,b)=>b.vr-a.vr).map(r=>chip(r,'×'+f(r.vr,1)));
   const hi=rows.filter(r=>r.pos52!=null&&r.pos52>=0.98).map(r=>chip(r,'ליד השיא','up')),lo=rows.filter(r=>r.pos52!=null&&r.pos52<=0.02).map(r=>chip(r,'ליד השפל','dn'));
   const er=rows.filter(r=>r.earn).map(r=>chip(r,'דוח'));
