@@ -1896,10 +1896,10 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
   <section class="card sec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>${S.sym}: מחיר ומחוונים</h2><p class="sub" style="margin:0">נרות יומיים, ממוצעים נעים, נפח יחסי, RSI ו-MACD. הקש (או עמוד עם העכבר) על יום לפרטים.</p></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg">${ranges.map(([d,l])=>`<button class="${S.sdays==d?'on':''}" onclick="setRange(${d})">${l}</button>`).join('')}</div>
    <div class="seg"><button class="${SC.ma?'on':''}" onclick="toggleSC('ma')">ממוצעים</button><button class="${SC.bb?'on':''}" onclick="toggleSC('bb')">בולינגר</button><button class="${SC.spy?'on':''}" onclick="toggleSC('spy')">מול SPY</button><button class="${SC.vp?'on':''}" onclick="toggleSC('vp')">פרופיל נפח</button></div></div></div>
-   <div style="height:340px;position:relative;margin-top:10px"><canvas id="d1"></canvas></div>
-   <div style="height:90px;position:relative"><canvas id="d2"></canvas></div>
-   <div style="height:110px;position:relative"><canvas id="d3"></canvas></div>
-   <div style="height:110px;position:relative"><canvas id="d4"></canvas></div>
+   <div style="height:340px;position:relative;margin-top:10px"><canvas id="d1" role="img" aria-label="גרף נרות יומיים עם ממוצעים נעים"></canvas></div>
+   <div style="height:90px;position:relative"><canvas id="d2" role="img" aria-label="גרף נפח מסחר"></canvas></div>
+   <div style="height:110px;position:relative"><canvas id="d3" role="img" aria-label="גרף RSI"></canvas></div>
+   <div style="height:110px;position:relative"><canvas id="d4" role="img" aria-label="גרף MACD"></canvas></div>
    <div class="legend2"><span><i style="background:#34d37a"></i>נר עולה</span><span><i style="background:#ff6b6b"></i>נר יורד</span><span><i style="background:#f5b942"></i>ממוצע 50</span><span><i style="background:#5aa2ff"></i>ממוצע 200</span><span><i style="background:#c084fc"></i>ממוצע 20</span>${pats.length?'<span>▲▼ תבנית שזוהתה</span>':''}<span style="color:var(--tx)">טיפ: גרור עם העכבר על גרף הנרות (בטלפון: לחיצה ארוכה ואז גרירה) כדי לסמן טווח ולראות את פרופיל הנפח שלו</span></div></section>
   <section class="card sec" id="vpsec"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><div><h2>פרופיל נפח ודלתא לטווח שסימנת</h2><p class="sub" style="margin:0">כמה מסחר נעשה בכל רמת מחיר, איפה נמצא אזור הערך, ומי שולט (קירוב). <span class="pst">תיאור בלבד: בבדיקה שלנו לא חזה תשואה (0 מתוך 100)</span> סמן טווח בגרף למעלה או בחר מהיר:</p></div>
    <div class="seg"><button onclick="presetSel(20)">20 ימים</button><button onclick="presetSel(60)">60 ימים</button><button onclick="presetSel(120)">120 ימים</button><button onclick="presetSel(0)">כל הטווח</button></div></div>
@@ -2001,7 +2001,7 @@ function renderProfile(p){
   const dpos=p.delta_ratio>=3?'bull':(p.delta_ratio<=-3?'bear':'neutral');
   const posT=p.pos=='מעל אזור הערך'?'המחיר מעל המקום שבו נעשה רוב המסחר בטווח: הקונים דחפו אותו למעלה':(p.pos=='מתחת לאזור הערך'?'המחיר מתחת למקום שבו נעשה רוב המסחר בטווח: המוכרים דחפו אותו למטה':'המחיר בתוך האזור שבו נעשה רוב המסחר בטווח (איזון)');
   const dT=p.delta_ratio>=3?`דלתא חיובית (${N(sg(p.delta_ratio)+f(p.delta_ratio,1)+'%')}): בקירוב, הקונים שולטים בנפח בטווח הזה`:(p.delta_ratio<=-3?`דלתא שלילית (${N(f(p.delta_ratio,1)+'%')}): בקירוב, המוכרים שולטים בנפח בטווח הזה`:`דלתא קרובה לאפס (${N(sg(p.delta_ratio)+f(p.delta_ratio,1)+'%')}): אין שליטה ברורה של קונים או מוכרים`);
-  el.innerHTML=`<div class="vpgrid"><div style="height:440px;position:relative"><canvas id="vpc"></canvas></div>
+  el.innerHTML=`<div class="vpgrid"><div style="height:440px;position:relative"><canvas id="vpc" role="img" aria-label="פרופיל נפח: כמה מסחר נעשה בכל רמת מחיר"></canvas></div>
    <div><div class="kgrid" style="grid-template-columns:1fr 1fr">
     ${kv('הטווח שסומן','<bdi dir="ltr" style="font-size:14px">'+p.start+' → '+p.end+'</bdi>','',p.n+' ימי מסחר')}
     ${kv('נקודת שליטה (POC)',N('$'+f(p.poc,2)),'','המחיר עם הכי הרבה נפח')}
@@ -2106,8 +2106,8 @@ function renderShort(r){
   ${r.note?`<div class="caution" style="margin:0 0 14px">${r.note}</div>`:''}
   <section class="card sec"><h2>מחיר וסיכוי לעלייה לאורך זמן</h2>
    <p class="sub">למעלה: המחיר עם ממוצעים נעים (50 ו-200 יום). למטה: האחוז שהמערכת הייתה נותנת בכל יום, ממודל שלא ראה את העתיד. הקש (או עמוד עם העכבר) על יום כדי לראות עלייה וירידה באחוזים.</p>
-   <div style="height:290px;position:relative"><canvas id="pc"></canvas></div>
-   <div style="height:180px;position:relative;margin-top:6px"><canvas id="qc"></canvas></div></section>
+   <div style="height:290px;position:relative"><canvas id="pc" role="img" aria-label="גרף מחיר לאורך זמן"></canvas></div>
+   <div style="height:180px;position:relative;margin-top:6px"><canvas id="qc" role="img" aria-label="גרף הסיכוי לעלייה לאורך זמן"></canvas></div></section>
   <section class="two">
    <div class="card"><h2>למה? מה דוחף את הסיכוי</h2>
     <p class="sub">כל שורה היא מאפיין של המניה עכשיו. העמודה מראה כמה נקודות אחוז הוא מוסיף (ירוק) או מוריד (אדום) מהסיכוי. זה מה שהמודל למד מהעבר: תיאור סטטיסטי, לא הוכחה לסיבה.</p>
@@ -2126,7 +2126,7 @@ function renderShort(r){
      <div class="stat"><b>${N(f(r.verdict?r.verdict.skill:0,2)+'%')}</b><span>שיפור מול "תמיד ${t.base_rate}%". אפס או שלילי = לא יותר טוב מניחוש לפי הממוצע</span></div>
      <div class="stat"><b>${N(t.pmin+'%'+'–'+t.pmax+'%')}</b><span>טווח האחוזים שהמודל נותן בפועל</span></div>
      <div class="stat"><b>${t.base_rate}%</b><span>שיעור הבסיס: באיזה אחוז מהמקרים מניה עלתה באופק הזה, בלי שום מודל</span></div></div>
-    <div><div style="height:220px"><canvas id="cc"></canvas></div><p class="note" style="margin-top:6px">גרף כיול: אופקי = מה שהמערכת אמרה, אנכי = מה שקרה. נקודות על האלכסון = המערכת אומרת אמת.</p></div></div>
+    <div><div style="height:220px"><canvas id="cc" role="img" aria-label="גרף כיול: מה המערכת אמרה מול מה שקרה"></canvas></div><p class="note" style="margin-top:6px">גרף כיול: אופקי = מה שהמערכת אמרה, אנכי = מה שקרה. נקודות על האלכסון = המערכת אומרת אמת.</p></div></div>
    <div class="warn"><b>חשוב לדעת:</b> סיכוי גבוה אינו רווח, אין כאן עמלות והחלקה. הנתונים: Sharadar (היסטוריה עד 24.8.2026), Alpaca SIP כלל השוק (נרות יומיים מאז, בעיכוב 15 דקות) ו-Alpaca IEX (מחיר חי). רק מניות נזילות שקיימות היום (הטיית הישרדות), חלון של 5 שנים ומשטר שוק אחד. סביבת נייר בלבד, אין כאן פקודות מסחר ואין כאן ייעוץ השקעות.</div></section>`;
   draw(r);
 }
