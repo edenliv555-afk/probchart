@@ -1846,7 +1846,7 @@ function spHTML(sp){
      <div class="kt"><span>יעד ${N('+'+f(tp.up*100,1)+'%')} לפני סטופ ${N('-'+f(tp.dn*100,1)+'%')} (תוך ${N(tp.N)} ימים)</span><b class="up">${pc(t.p_up_first)}</b><i>היעד נפגע קודם</i></div>
      <div class="kt"><span>הסטופ נפגע קודם</span><b class="dn">${pc(t.p_dn_first)}</b><i>אותו יום = נחשב סטופ</i></div>
      <div class="kt"><span>אף אחד מהשניים</span><b>${pc(t.p_neither)}</b><i>${N(f(t.n_eff,0))} חלונות בלתי-תלויים</i></div>
-     <div class="kt"><span>בדיקה בסימולציה</span><b>${s?pc(s.p_up_first):'--'}</b><i>יעד קודם · בלי סחף עבר</i></div></div>`:''}
+     <div class="kt"><span>סימולציה, רק מחירי סגירה</span><b>${s?pc(s.p_up_first):'--'}</b><i>יעד קודם · בלי סחף עבר · לא רואה נגיעות בתוך היום, לכן בדרך כלל נמוך יותר</i></div></div>`:''}
    <div class="caution" style="margin-top:10px">${st?`מצב נוכחי: ${st.name}. זה תיאור בלבד, לא הוכח שהוא משנה את ההסתברות. `:''}טווח הביטחון הרחב הוא חלק מהתשובה: ההיסטוריה של מניה אחת קצרה, והסיכוי האמיתי קרוב ל-50% עד 54%. שימושי בעיקר כדי לדעת מה התנודה הסבירה ומה הסיכוי להגיע ליעד לפני הסטופ. לא ייעוץ השקעות.</div></section>`;
 }
 function planLine(c){
