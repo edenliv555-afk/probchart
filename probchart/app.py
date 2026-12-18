@@ -1604,7 +1604,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
  #mbar{position:fixed;top:0;left:0;right:0;z-index:30;display:none;gap:8px;box-sizing:border-box;width:100%;overflow:hidden;white-space:nowrap;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(9,13,19,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);font-size:14px}
  #mbar.on{display:flex}#mbar b{font-size:15px}#mbar>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
  #d1{-webkit-touch-callout:none}
- .dtop.hasbp{grid-template-areas:"v v" "q m"!important}.dtop.hasbp>[style*="grid-area:p"]{display:none}
+ .dtop.hasbp{grid-template-areas:"v v" "q m"!important} .dtop .tile{padding:12px 12px}.dtop .tile .big2{font-size:26px;margin:2px 0}.dtop .tile .eyebrow{margin-bottom:4px} .rgh{display:none}.dtop.hasbp>[style*="grid-area:p"]{display:none}
  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}
  .chips button{flex:none;min-height:40px;padding:8px 14px;font-size:14px}
  .seg button{min-height:40px;padding:9px 14px;font-size:14px}
@@ -1889,7 +1889,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
     ${best&&best.s>=0.25?`<div class="up" style="margin-bottom:4px">▲ הנקודה החזקה ביותר: <b>${best.n}</b> (${N(best.v)})</div>`:''}${worst&&worst.s<=-0.25?`<div class="dn">▼ הנקודה החלשה ביותר: <b>${worst.n}</b> (${N(worst.v)})</div>`:''}</div>
    <div class="card tile" style="grid-area:p"><div class="eyebrow">סיכוי לעלייה בעוד 5 ימים</div>${bp?`<div class="big2">${N(f(bp.p_final*100,0)+'%')}</div><div class="mut">לפי ההיסטוריה של המניה · טווח ${N(f(bp.ci[0]*100,0)+'–'+f(bp.ci[1]*100,0)+'%')}</div><div class="mut" style="font-size:12px;margin-top:4px">מודל ניסיוני: ${up==null?'--':N(f(up)+'%')} (לא עבר בדיקה)</div>`:`<div class="big2 ${tilt>=0?'up':'dn'}">${up==null?'--':N(f(up)+'%')}</div><div class="mut">ממוצע כל המניות: ${N(f(base)+'%')}</div>`}</div>
    <div class="card tile" style="grid-area:q"><div class="eyebrow">סיכוי לעלייה בעוד 12 חודשים</div><div class="big2">${f12?N(f12.up+'%'):'--'}</div><div class="mut">תדירות בעבר של המניה${mb!=null?` · השוק ${N(mb+'%')}`:''}</div></div>
-   <div class="card tile" style="grid-area:m"><div class="eyebrow">מצב השוק (SPY)</div><div class="big2" style="font-size:22px">${mk?mk.state:'--'}</div><div class="mut">${mk?`${N(sg(mk.day)+f(mk.day,2)+'%')} היום · ${N(sg(mk.d200)+f(mk.d200,1)+'%')} מול ממוצע 200`:''}</div>${c.regime&&c.regime.history&&c.regime.history.up_rate?`<div class="mut" style="margin-top:6px;font-size:12px">${c.regime.label}: בעבר (${N('2022–2024')}) ${N(c.regime.history.up_rate['5'].rate+'%')} מהמניות עלו ב-5 ימים (${N(c.regime.history.n_days)} ימים בלבד)</div>`:''}</div>
+   <div class="card tile" style="grid-area:m"><div class="eyebrow">מצב השוק (SPY)</div><div class="big2" style="font-size:22px">${mk?mk.state:'--'}</div><div class="mut">${mk?`${N(sg(mk.day)+f(mk.day,2)+'%')} היום · ${N(sg(mk.d200)+f(mk.d200,1)+'%')} מול ממוצע 200`:''}</div>${c.regime&&c.regime.history&&c.regime.history.up_rate?`<div class="mut rgh" style="margin-top:6px;font-size:12px">${c.regime.label}: בעבר (${N('2022–2024')}) ${N(c.regime.history.up_rate['5'].rate+'%')} מהמניות עלו ב-5 ימים (${N(c.regime.history.n_days)} ימים בלבד)</div>`:''}</div>
   </section>
   ${spHTML(c.sp)}
   <section class="card sec" id="plan">${planHTML(c)}</section>
