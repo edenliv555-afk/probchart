@@ -25,13 +25,36 @@ def make_records(date, sym, sp):
     for h in (1, 5, 10):
         x = hs.get(str(h))
         if x and "error" not in x and x.get("p_final") is not None:
-            rows.append({"date": str(date), "sym": sym, "kind": "up", "h": h, "p": round(float(x["p_final"]), 4), "up": "", "dn": ""})
+            rows.append({"date": str(date), "sym": sym, "kind": "up", "h": h, "p": round(float(x["p_final"]), 4), "up": "", "dn": "",
+                         "n_eff": float((x.get("base") or {}).get("n_eff") or 0.0)})  # n_eff is not written to the file (only used by add_pool_variant)
     x1 = hs.get("1")
     if x1 and "error" not in x1 and x1.get("touch_hist") and x1.get("touch_params"):
         tp = x1["touch_params"]
         rows.append({"date": str(date), "sym": sym, "kind": "touch", "h": int(tp["N"]), "p": round(float(x1["touch_hist"]["p_up_first"]), 4),
                      "up": tp["up"], "dn": tp["dn"]})
     return rows
+
+
+POOL_M = 30.0  # fixed in PREREGISTRATION.md section 5 (candidate D)
+
+
+def add_pool_variant(rows, m=POOL_M):
+    """EXPERIMENTAL second forecast per stock/horizon, logged next to the headline so the live board can judge it:
+    kind "uppool" = own up-rate shrunk toward the all-stocks mean of the same day's own rates, weight m effective observations.
+    (TRAIN walk-forward: skill +0.007..+0.43% vs own rate, t 1.4-1.7: below the pre-registered t>=3 rule, so NOT the headline.)
+    Pool = mean over the day's logged stocks (includes the stock itself: with ~150 names the difference is negligible)."""
+    ups = [r for r in rows if r["kind"] == "up" and r.get("n_eff") is not None]
+    pool = {}
+    for r in ups:
+        pool.setdefault(r["h"], []).append(r["p"])
+    out = []
+    for r in ups:
+        if len(pool[r["h"]]) < 30:
+            continue
+        pm = float(np.mean(pool[r["h"]]))
+        ne = float(r["n_eff"])
+        out.append({**r, "kind": "uppool", "p": round((r["p"] * ne + m * pm) / (ne + m), 4)})
+    return out
 
 
 def append_new(path, rows):
@@ -117,7 +140,7 @@ def resolve(preds, done, get_df, last_complete=None, void=frozenset()):
         i, n = d.index.get_loc(t), int(r.h)
         if i + n >= len(d):
             continue  # not matured yet
-        if r.kind == "up":
+        if r.kind in ("up", "uppool"):
             y = int(d["Close"].iloc[i + n] > d["Close"].iloc[i])
         else:
             y = touch_outcome(d["High"].iloc[i + 1:i + n + 1], d["Low"].iloc[i + 1:i + n + 1], float(d["Close"].iloc[i]), float(r.up), float(r.dn))
@@ -165,8 +188,13 @@ def report(preds, outs, void=frozenset()):
         days = int(g["date"].nunique())
         d = {"n": int(len(g)), "days": days, "said": float(g["p"].mean()), "was": float(g["y"].mean()),
              "brier": brier(g["p"], g["y"]), "skill_vs_uni": 1 - brier(g["p"], g["y"]) / brier(g["uni"], g["y"])}
-        if kind == "up":
+        if kind in ("up", "uppool"):
             d["skill_vs_coin"] = 1 - brier(g["p"], g["y"]) / brier([0.5] * len(g), g["y"])
+        if kind == "uppool":  # head-to-head with the headline (own rate) on the same stock-days
+            ow = m[(m["kind"] == "up") & (m["h"] == h)][["date", "sym", "p"]].rename(columns={"p": "p_own"})
+            gg = g.merge(ow, on=["date", "sym"])
+            if len(gg):
+                d["skill_vs_own"] = 1 - brier(gg["p"], gg["y"]) / brier(gg["p_own"], gg["y"])
         sp_, st_, nd = _spread(g, h)
         d.update({"spread": sp_, "spread_t": st_, "spread_n": nd, "enough": days >= MIN_DAYS and nd >= MIN_INDEP})
         out["kinds"].setdefault(kind, {})[str(int(h))] = d

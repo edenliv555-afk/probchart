@@ -95,6 +95,7 @@ def main():
     # calibration record for stock_prob: forecasts are logged only after the close, outcomes resolved from real later prices
     pf, of = A.LIVE_DIR / "calib_predictions.csv", A.LIVE_DIR / "calib_outcomes.csv"
     rd = lambda p_: A.pd.read_csv(p_, dtype={"date": str, "sym": str}) if p_.exists() else None
+    crecs += CL.add_pool_variant(crecs)
     if crecs and after_close:
         A.LIVE_DIR.mkdir(exist_ok=True)
         print(f"calib: logged {CL.append_new(pf, crecs)} forecasts for {spy_last}")

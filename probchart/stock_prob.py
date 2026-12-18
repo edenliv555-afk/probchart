@@ -233,7 +233,7 @@ def residual_z(stock, mkt, lam=0.94, win=252):
     beta = float(np.cov(h_s, h_m, ddof=0)[0, 1] / vm) if vm > 0 else 0.0
     res = pd.Series(rs - beta * rm)
     vol = np.sqrt((res ** 2).ewm(alpha=1 - lam, adjust=False).mean()).to_numpy()
-    if not vol[-2] > 0:
+    if not vol[-2] > 0 or float(np.var(res.to_numpy()[:-1])) < 1e-12:  # residual is only float noise (e.g. the market vs itself)
         return None
     return {"zr": float(res.iloc[-1] / vol[-2]), "beta": beta, "rr": float(res.iloc[-1])}
 

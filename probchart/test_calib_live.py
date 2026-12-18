@@ -151,3 +151,18 @@ def test_load_void(tmp_path):
     assert cl.load_void(f) == set()
     f.write_text("date,kind,h,reason\n2026-12-16,up,1,unfinished bar\n")
     assert cl.load_void(f) == {("2026-12-16", "up", "1")}
+
+
+def test_pool_variant_shrinks_toward_pool_and_resolves_like_up():
+    rows = [{"date": "2026-01-02", "sym": f"S{i}", "kind": "up", "h": 5, "p": 0.40 + 0.01 * i, "up": "", "dn": "", "n_eff": 10.0} for i in range(40)]
+    extra = cl.add_pool_variant(rows)
+    assert len(extra) == 40 and all(r["kind"] == "uppool" for r in extra)
+    pm = np.mean([r["p"] for r in rows])
+    for a, b in zip(rows, extra):
+        assert min(a["p"], pm) - 1e-3 <= b["p"] <= max(a["p"], pm) + 1e-3  # between own rate and pool
+        assert abs(b["p"] - (a["p"] * 10 + 30 * pm) / 40) < 1e-3
+    assert cl.add_pool_variant(rows[:10]) == []  # too few stocks for a pool
+    d = frame()
+    t0 = d.index[10].strftime("%Y-%m-%d")
+    pr = pd.DataFrame([{"date": t0, "sym": "A", "kind": "uppool", "h": 1, "p": .5, "up": np.nan, "dn": np.nan}])
+    assert cl.resolve(pr, None, lambda s: d)[0]["y"] == 1

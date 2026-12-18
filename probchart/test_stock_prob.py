@@ -188,3 +188,9 @@ def test_residual_z_removes_market_move():
     st2 = pd.Series(100 * np.exp(np.cumsum(rs)), index=idx)
     assert sp.residual_z(st2, mk)["zr"] > 4
     assert sp.residual_z(st.iloc[:50], mk.iloc[:50]) is None
+
+
+def test_residual_z_of_market_vs_itself_is_none():
+    rng = np.random.default_rng(5)
+    mk = pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.01, 400))), index=pd.bdate_range("2023-01-02", periods=400))
+    assert sp.residual_z(mk, mk) is None
