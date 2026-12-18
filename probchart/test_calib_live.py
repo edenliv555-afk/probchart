@@ -110,3 +110,44 @@ def test_long_horizon_needs_enough_independent_dates():
     r = cl.report(P10, O10)["kinds"]["up"]["10"]
     assert r["days"] == 60 and r["spread_n"] == 6 and r["enough"] is False
     assert cl.report(P, O)["kinds"]["up"]["1"]["enough"] is True
+
+
+def test_resolve_ignores_unfinished_bar():
+    d = frame()
+    t0 = d.index[10].strftime("%Y-%m-%d")
+    preds = pd.DataFrame([{"date": t0, "sym": "A", "kind": "up", "h": 1, "p": .5, "up": np.nan, "dn": np.nan}])
+    get = lambda s: d
+    assert cl.resolve(preds, None, get, last_complete=d.index[10]) == []  # bar t+1 not finished: not resolved
+    assert len(cl.resolve(preds, None, get, last_complete=d.index[11])) == 1
+    assert len(cl.resolve(preds, None, get)) == 1  # old behaviour when the caller gives no cut-off
+
+
+def test_void_and_correction():
+    d = frame()
+    t0 = d.index[10].strftime("%Y-%m-%d")
+    preds = pd.DataFrame([{"date": t0, "sym": "A", "kind": "up", "h": 1, "p": .5, "up": np.nan, "dn": np.nan}])
+    wrong = pd.DataFrame([{"date": t0, "sym": "A", "kind": "up", "h": 1, "y": 0}])
+    void = {(t0, "up", "1")}
+    assert len(cl.effective_outcomes(wrong, void)) == 0  # voided and no correction yet: ignored
+    assert len(cl.effective_outcomes(wrong, set())) == 1  # not voided: kept
+    fix = cl.resolve(preds, wrong, lambda s: d, void=void)  # voided key is resolved again
+    assert len(fix) == 1 and fix[0]["y"] == 1
+    both = pd.concat([wrong, pd.DataFrame(fix)])
+    e = cl.effective_outcomes(both, void)
+    assert len(e) == 1 and int(e["y"].iloc[0]) == 1  # last row wins once the correction exists
+    assert cl.resolve(preds, both, lambda s: d, void=void) == []  # and it is not resolved a third time
+    assert cl.report(preds, wrong, void)["kinds"] == {}
+
+
+def test_append_rows_allows_correction(tmp_path):
+    f = tmp_path / "o.csv"
+    r = {"date": "2026-01-02", "sym": "A", "kind": "up", "h": 1, "y": 0}
+    assert cl.append_rows(f, [r]) == 1 and cl.append_rows(f, [dict(r, y=1)]) == 1
+    assert len(pd.read_csv(f)) == 2
+
+
+def test_load_void(tmp_path):
+    f = tmp_path / "v.csv"
+    assert cl.load_void(f) == set()
+    f.write_text("date,kind,h,reason\n2026-12-16,up,1,unfinished bar\n")
+    assert cl.load_void(f) == {("2026-12-16", "up", "1")}

@@ -7,6 +7,8 @@ Two kinds of forecast are logged each trading day after the close:
           within N days (same day both = stop first)                   (barriers up/dn are stored in the row)
 References the report compares against: a coin flip (0.5, for 'up') and the "no stock information" forecast
 (mean of that day's forecasts over all stocks). A forecast has value only if it beats those on real, later data."""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -50,6 +52,36 @@ def append_new(path, rows):
     return int(len(new))
 
 
+def append_rows(path, rows):
+    """Plain append (no key de-duplication). Used for outcomes, where a correction row may legitimately repeat a voided key."""
+    if not rows:
+        return 0
+    pd.DataFrame(rows)[OUT_COLS].to_csv(path, mode="a", header=not Path(path).exists(), index=False)
+    return len(rows)
+
+
+def load_void(path):
+    """Set of (date, kind, h) strings whose already-written outcome rows must not be trusted (append-only file: nothing is deleted)."""
+    try:
+        v = pd.read_csv(path, dtype=str)
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        return set()
+    return set(map(tuple, v[["date", "kind", "h"]].itertuples(index=False, name=None)))
+
+
+def effective_outcomes(outs, void=frozenset()):
+    """One row per (date,sym,kind,h): the LAST written. A voided (date,kind,h) only counts once a correction row exists
+    (a key with a single row that is voided is dropped)."""
+    if outs is None or not len(outs):
+        return outs
+    o = outs.copy()
+    o["date"] = o["date"].astype(str)
+    o["_n"] = o.groupby(KEY)["y"].transform("size")
+    o = o.drop_duplicates(KEY, keep="last")
+    bad = [(d, k, str(h)) in void for d, k, h in zip(o["date"], o["kind"], o["h"])]
+    return o[~(pd.Series(bad, index=o.index) & (o["_n"] < 2))].drop(columns="_n")
+
+
 def touch_outcome(high, low, entry, up, dn):
     """1 if the +up target is hit strictly before the -dn stop over the given future bars, else 0 (stop first, same bar, or neither)."""
     h, l = np.asarray(high, float), np.asarray(low, float)
@@ -59,11 +91,14 @@ def touch_outcome(high, low, entry, up, dn):
     return int(fu < fd)
 
 
-def resolve(preds, done, get_df):
-    """Outcome rows for forecasts whose horizon has fully passed. get_df(sym) -> DataFrame (date index, High/Low/Close)."""
+def resolve(preds, done, get_df, last_complete=None, void=frozenset()):
+    """Outcome rows for forecasts whose horizon has fully passed. get_df(sym) -> DataFrame (date index, High/Low/Close).
+    last_complete: last date whose daily bar is FINISHED (an intraday run must pass yesterday, or the bar of the unfinished
+    session would be treated as a close). Keys voided earlier and still without a correction are resolved again."""
     have = set()
-    if done is not None and len(done):
-        have = set(map(tuple, done[KEY].astype(str).itertuples(index=False, name=None)))
+    eff = effective_outcomes(done, void)
+    if eff is not None and len(eff):
+        have = set(map(tuple, eff[KEY].astype(str).itertuples(index=False, name=None)))
     cache, out = {}, []
     for r in preds.itertuples(index=False):
         if tuple(map(str, (r.date, r.sym, r.kind, r.h))) in have:
@@ -74,6 +109,8 @@ def resolve(preds, done, get_df):
             except Exception:
                 cache[r.sym] = None
         d = cache[r.sym]
+        if d is not None and last_complete is not None:
+            d = d[d.index <= pd.Timestamp(last_complete)]
         t = pd.Timestamp(r.date)
         if d is None or t not in d.index:
             continue
@@ -109,8 +146,9 @@ def _spread(g, h):
     return float(vals.mean()), float(t), len(vals)
 
 
-def report(preds, outs):
-    """Plain dict for the page. preds/outs: DataFrames (or None)."""
+def report(preds, outs, void=frozenset()):
+    """Plain dict for the page. preds/outs: DataFrames (or None). void: see load_void."""
+    outs = effective_outcomes(outs, void)
     if preds is None or not len(preds):
         return {"n_pred": 0, "days": 0, "first": None, "last": None, "kinds": {}, "min_days": MIN_DAYS}
     p = preds.copy()

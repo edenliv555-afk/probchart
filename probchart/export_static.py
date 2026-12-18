@@ -43,6 +43,7 @@ def unlock_simfin():
 
 
 def main():
+    t_start = datetime.now(A.NY)  # decisions about 'is the session over' use the START of the run: bars are downloaded after this moment
     t0 = time.time()
     for k in ("ALPACA_API_KEY_ID", "ALPACA_SECRET_KEY", "APP_PASSWORD"):  # pasted secrets often carry a stray space or newline
         if os.getenv(k):
@@ -84,7 +85,7 @@ def main():
             print(f"{i}/{len(syms)} {time.time() - t0:.0f}s", flush=True)
     # live record: log once per trading day, only after the close (16:20 ET)
     f = A.LIVE_DIR / "lean_predictions.csv"
-    after_close = now.weekday() < 5 and now.hour * 60 + now.minute >= 16 * 60 + 20 and spy_last == now.strftime("%Y-%m-%d")
+    after_close = t_start.weekday() < 5 and t_start.hour * 60 + t_start.minute >= 16 * 60 + 20 and spy_last == t_start.strftime("%Y-%m-%d")
     logged = f.exists() and spy_last in set(A.pd.read_csv(f, usecols=["date"])["date"].astype(str))
     if recs and after_close and not logged:
         A.LIVE_DIR.mkdir(exist_ok=True)
@@ -98,9 +99,12 @@ def main():
         A.LIVE_DIR.mkdir(exist_ok=True)
         print(f"calib: logged {CL.append_new(pf, crecs)} forecasts for {spy_last}")
     preds = rd(pf)
+    void = CL.load_void(A.LIVE_DIR / "calib_outcomes_void.csv")
+    # only finished daily bars may resolve a forecast: before 16:30 ET on a weekday the last bar is still today's open session
+    lc = A.pd.Timestamp(t_start.date()) if (t_start.weekday() >= 5 or t_start.hour * 60 + t_start.minute >= 16 * 60 + 30) else A.pd.Timestamp(t_start.date()) - A.pd.Timedelta(days=1)
     if preds is not None:
-        print(f"calib: resolved {CL.append_new(of, CL.resolve(preds, rd(of), lambda s_: A.get_hist(s_)))} outcomes")
-    (OUT / "calib.json").write_text(json.dumps(CL.report(preds, rd(of)), ensure_ascii=False, default=A._jdef), encoding="utf-8")
+        print(f"calib: resolved {CL.append_rows(of, CL.resolve(preds, rd(of), lambda s_: A.get_hist(s_), last_complete=lc, void=void))} outcomes")
+    (OUT / "calib.json").write_text(json.dumps(CL.report(preds, rd(of), void), ensure_ascii=False, default=A._jdef), encoding="utf-8")
     (OUT / "leanlog.json").write_text(json.dumps(A.lean_report(), ensure_ascii=False, default=A._jdef), encoding="utf-8")
     rows.sort(key=lambda x: -x["score"])
     meta = {"updated": now.strftime("%Y-%m-%d %H:%M ET"), "bar": spy_last, "rows": rows}
