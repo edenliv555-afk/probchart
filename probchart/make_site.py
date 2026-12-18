@@ -108,15 +108,21 @@ function unusualHTML(rows,safe){
   if(!rows.some(r=>r.z1!=null))return '';
   const chip=(r,txt,cls)=>`<span class="${cls||''}" style="cursor:pointer;display:inline-block;margin:3px 3px;padding:4px 10px;border:1px solid var(--bd2);border-radius:999px;white-space:nowrap" onclick="S.sym='${safe(r.sym)}';setTab('sum')"><b>${safe(r.sym)}</b> ${N(txt)}</span>`;
   const grp=(title,hint,list)=>`<div style="margin:10px 0"><b>${title}</b> <span class="mut">(${list.length})</span><div class="mut" style="font-size:12.5px">${hint}</div><div style="margin-top:4px">${list.length?list.join(''):'<span class="mut">אין היום</span>'}</div></div>`;
-  const mv=rows.filter(r=>r.z1!=null&&Math.abs(r.z1)>=2.5).sort((a,b)=>Math.abs(b.z1)-Math.abs(a.z1)).map(r=>chip(r,sg(r.chg)+f(r.chg,1)+'%',r.chg>=0?'up':'dn'));
+  // the stock's usual daily volatility is recovered from z1 (= today's log move / that volatility); the move beyond the
+  // market (stock - SPY) is measured in it, so a day when everything rises with the market is not "unusual"
+  const spy=rows.find(r=>r.sym=='SPY'),ms=spy&&spy.chg!=null?Math.log(1+spy.chg/100):null;
+  const zx=r=>{if(r.zr!=null)return r.zr;  // residual z from stock_prob when published
+  if(r.z1==null||r.chg==null||Math.abs(r.z1)<0.5)return null;const l=Math.log(1+r.chg/100),v=l/r.z1;return v>0?(ms==null||r.sym=='SPY'?r.z1:(l-(r.beta!=null?r.beta:1)*ms)/v):null};  // beta from the index when published, else 1
+  const mv=rows.map(r=>({r,z:zx(r)})).filter(o=>o.z!=null&&Math.abs(o.z)>=2.5).sort((a,b)=>Math.abs(b.z)-Math.abs(a.z)).map(({r})=>chip(r,sg(r.chg)+f(r.chg,1)+'%'+(ms!=null&&r.sym!='SPY'?' ('+sg(r.chg-spy.chg)+f(r.chg-spy.chg,1)+' מול השוק)':''),r.chg-(spy?spy.chg:0)>=0?'up':'dn'));
   const vs=rows.filter(r=>r.vr!=null&&r.vr>=1.5).sort((a,b)=>b.vr-a.vr).map(r=>chip(r,'×'+f(r.vr,1)));
-  const hi=rows.filter(r=>r.pos52!=null&&r.pos52>=0.98).map(r=>chip(r,'שיא','up')),lo=rows.filter(r=>r.pos52!=null&&r.pos52<=0.02).map(r=>chip(r,'שפל','dn'));
+  const hi=rows.filter(r=>r.pos52!=null&&r.pos52>=0.98).map(r=>chip(r,'ליד השיא','up')),lo=rows.filter(r=>r.pos52!=null&&r.pos52<=0.02).map(r=>chip(r,'ליד השפל','dn'));
   const er=rows.filter(r=>r.earn).map(r=>chip(r,'דוח'));
   return `<section class="card sec"><h2>מה חריג היום</h2><p class="sub">מניות שקרה בהן משהו יוצא דופן היום, כדי לדעת איפה להסתכל. זה לא תחזית, ולא סימן לקנייה או למכירה.</p>
-   ${grp('דוח רבעוני בשבוע הקרוב','התנודה סביב דוח גדולה בדרך כלל מהרגיל',er)}
-   ${grp('תנועה חריגה היום','שינוי של 2.5 סטיות תקן ומעלה ביחס לתנודתיות הרגילה של המניה (בהתפלגות רגילה נדיר, ובמניות קורה יותר)',mv)}
+   ${spy&&spy.chg!=null?`<div class="mut">השוק (SPY) היום: <b class="${spy.chg>=0?'up':'dn'}">${N(sg(spy.chg)+f(spy.chg,2)+'%')}</b></div>`:''}
+   ${grp('דוח רבעוני ב-7 ימי המסחר הקרובים','התנודה סביב דוח גדולה בדרך כלל מהרגיל',er)}
+   ${grp('תנועה חריגה היום','המניה זזה 2.5 סטיות תקן ומעלה מעבר לתנועת השוק, ביחס לתנודתיות הרגילה שלה. יום שבו הכל עולה עם השוק לא נחשב חריג',mv)}
    ${grp('קפיצת תנודתיות','התנודתיות האחרונה פי 1.5 ומעלה מהרגיל שלה בשנה האחרונה',vs)}
-   ${grp('בקצה הטווח של 52 שבועות','בשיא או בשפל של השנה האחרונה',hi.concat(lo))}</section>`;
+   ${grp('בקצה הטווח של 52 שבועות','במרחק עד 2% מהשיא או מהשפל של השנה האחרונה (לפי מחירי סגירה)',hi.concat(lo))}</section>`;
 }
 function favList(){try{return JSON.parse(localStorage.favs||'[]').filter(x=>/^[A-Z0-9.\-]{1,8}$/.test(x))}catch(e){return []}}
 function drawChips(){const L=favList();$('chips').innerHTML=(L.length?L:['AAPL','NVDA','TSLA','MSFT','AMZN','META','SPY','QQQ']).map(s=>`<button onclick="S.sym='${s}';load()">${s}</button>`).join('')}

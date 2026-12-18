@@ -1187,7 +1187,11 @@ def summary(sym, days=365, news_pages=6):
         a, b, c, nw = fa.result(), fb.result(), fc.result(), fn.result()
     try:
         import stock_prob as SP
-        sp = json.loads(json.dumps(SP.report(get_hist(sym)), default=_jdef))
+        try:
+            _r = SP.report(get_hist(sym), mkt=get_hist("SPY")["Close"])  # adds zr/beta/rr (move beyond the market)
+        except TypeError:  # stock_prob without the mkt argument
+            _r = SP.report(get_hist(sym))
+        sp = json.loads(json.dumps(_r, default=_jdef))
     except Exception as e:
         sp = {"error": str(e)}
     return {"a": json.loads(json.dumps(a, default=_jdef)), "b": b, "c": c, "nw": nw, "lean": lean_from(a, b, c, nw), "sp": sp}
