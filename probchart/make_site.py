@@ -117,7 +117,7 @@ function unusualHTML(rows,safe){
   const vs=rows.filter(r=>r.vr!=null&&r.vr>=1.5).sort((a,b)=>b.vr-a.vr).map(r=>chip(r,'×'+f(r.vr,1)));
   const hi=rows.filter(r=>r.pos52!=null&&r.pos52>=0.98).map(r=>chip(r,'ליד השיא','up')),lo=rows.filter(r=>r.pos52!=null&&r.pos52<=0.02).map(r=>chip(r,'ליד השפל','dn'));
   const er=rows.filter(r=>r.earn).map(r=>chip(r,'דוח'));
-  return `<section class="card sec"><h2>מה חריג היום</h2><p class="sub">מניות שקרה בהן משהו יוצא דופן היום, כדי לדעת איפה להסתכל. זה לא תחזית, ולא סימן לקנייה או למכירה.</p>
+  return `<section class="card sec"><h2>מה חריג היום</h2><p class="sub">מניות שזזו היום חריג ביחס לרגיל שלהן ולשוק, כדי לדעת איפה להסתכל. <b>תיאור של היום בלבד</b>: לא תחזית, ולא סימן לקנייה או למכירה.</p>
    ${spy&&spy.chg!=null?`<div class="mut">השוק (SPY) היום: <b class="${spy.chg>=0?'up':'dn'}">${N(sg(spy.chg)+f(spy.chg,2)+'%')}</b></div>`:''}
    ${grp('דוח רבעוני ב-7 ימי המסחר הקרובים','התנודה סביב דוח גדולה בדרך כלל מהרגיל',er)}
    ${grp('תנועה חריגה היום','המניה זזה 2.5 סטיות תקן ומעלה מעבר לתנועת השוק, ביחס לתנודתיות הרגילה שלה. יום שבו הכל עולה עם השוק לא נחשב חריג',mv)}

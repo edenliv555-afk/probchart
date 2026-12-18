@@ -1586,14 +1586,14 @@ td{padding:9px 8px;border-bottom:1px solid var(--bd)}tr:last-child td{border:0}
 .pb{direction:ltr;height:6px;border-radius:4px;background:#0b111a;margin-top:5px;position:relative;overflow:hidden}.pb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
 .fund{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px}.fi{padding:8px 0;border-bottom:1px solid var(--bd)}.fi .r{display:flex;justify-content:space-between;font-size:13.5px}.fi .r b{font-variant-numeric:tabular-nums}
 .big2{font-size:34px;font-weight:800;line-height:1.15}
-.dtop{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;grid-template-areas:"v p q m";gap:14px;margin-bottom:14px}
+.dtop{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;grid-template-areas:"v p q m";gap:14px;margin-bottom:14px}.dtop.hasbp{grid-template-columns:1.8fr 1fr 1fr;grid-template-areas:"v q m"}.dtop.hasbp>[style*="grid-area:p"]{display:none}
 .tile .big2{font-size:34px;font-weight:800;margin:6px 0}
 .mtf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;font-size:13px}.mtf span{border:1px solid var(--bd,#222d3f);border-radius:6px;padding:2px 8px;font-weight:600}.mtf em{font-style:normal;color:var(--mut,#8b98ad)}.earnw{background:rgba(245,185,66,.12);border:1px solid rgba(245,185,66,.5);color:#f5b942;border-radius:8px;padding:6px 10px;margin:0 0 10px;font-size:13px}.news{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}.nwi{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05)}.nwi a{color:inherit;text-decoration:none;font-size:13.5px;display:block;text-align:left}.nwi a:hover{text-decoration:underline}.nwi .dot{margin-top:6px;flex:none}@media(max-width:1000px){.news{grid-template-columns:1fr}}.vpgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kt{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .kt span{font-size:12px;color:var(--mu)}.kt b{font-size:18px}.kt i{font-size:11px;color:var(--mu);font-style:normal}
 .legend2{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-top:8px}.legend2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:6px}
 .sbar{position:relative;height:8px;width:120px;background:var(--bg);border-radius:4px;border:1px solid var(--bd)}.sbar i{position:absolute;top:0;bottom:0;border-radius:3px}
 .sbar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mu)}
-@media(max-width:1000px){.vpgrid{grid-template-columns:1fr}.dtop{grid-template-columns:1fr 1fr;grid-template-areas:"v v" "p q" "m m"}.kgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:1000px){.vpgrid{grid-template-columns:1fr}.dtop{grid-template-columns:1fr 1fr;grid-template-areas:"v v" "p q" "m m"}.dtop.hasbp{grid-template-columns:1fr 1fr;grid-template-areas:"v v" "q m"}.kgrid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:1000px){.hero,.hero2,.two,.rel,.fund{grid-template-columns:1fr}}
 
 @media(max-width:700px){
@@ -1840,10 +1840,10 @@ function spHTML(sp){
   const t=(sp.h['1']||sp1).touch_hist,s=(sp.h['1']||sp1).touch_sim,tp=(sp.h['1']||sp1).touch_params;
   const st=sp1.state;
   return `<section class="card sec"><h2>סיכוי לעלייה לפי ההיסטוריה של המניה</h2>
-   <p class="sub">מחושב משיעור העלייה בפועל של ${S.sym} בעבר (אותו אופק), עם הטווח שבו האחוז האמיתי כנראה נמצא. נבדק על 150 מניות ועל נתוני עבר שלא שימשו לבנייה: שום שיטה אחרת לא עקפה אותו, לכן זו התשובה הכנה.</p>
+   <p class="sub">מחושב משיעור העלייה בפועל של ${S.sym} בעבר (אותו אופק), עם הטווח שבו האחוז האמיתי כנראה נמצא. נבדק על 150 מניות ועל נתוני עבר שלא שימשו לבנייה: שום שיטה אחרת לא עקפה אותו, לכן זו התשובה הכנה. <b>כל המספרים כאן הם תיאור של העבר של המניה, לא תחזית.</b></p>
    <div style="overflow-x:auto"><table><thead><tr><th>תוך</th><th>סיכוי לעלייה</th><th>תשואה רגילה<div class="mut" style="font-weight:400;font-size:11.5px">8 מתוך 10 פעמים</div></th></tr></thead><tbody>${rows}</tbody></table></div>
    ${t&&tp?`<div class="kgrid" style="margin-top:12px">
-     <div class="kt"><span>יעד ${N('+'+f(tp.up*100,1)+'%')} לפני סטופ ${N('-'+f(tp.dn*100,1)+'%')} (תוך ${N(tp.N)} ימים)</span><b class="up">${pc(t.p_up_first)}</b><i>לפי ההיסטוריה של המניה</i></div>
+     <div class="kt"><span>יעד ${N('+'+f(tp.up*100,1)+'%')} לפני סטופ ${N('-'+f(tp.dn*100,1)+'%')} (תוך ${N(tp.N)} ימים)</span><b class="up">${pc(t.p_up_first)}</b><i>היעד נפגע קודם</i></div>
      <div class="kt"><span>הסטופ נפגע קודם</span><b class="dn">${pc(t.p_dn_first)}</b><i>אותו יום = נחשב סטופ</i></div>
      <div class="kt"><span>אף אחד מהשניים</span><b>${pc(t.p_neither)}</b><i>${N(f(t.n_eff,0))} חלונות בלתי-תלויים</i></div>
      <div class="kt"><span>בדיקה בסימולציה</span><b>${s?pc(s.p_up_first):'--'}</b><i>יעד קודם · בלי סחף עבר</i></div></div>`:''}
@@ -1940,7 +1940,7 @@ const esc=x=>String(x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
    <div class="kgrid" style="grid-template-columns:repeat(2,minmax(150px,1fr));margin:0">${kv('דוח אחרון (משוער)',nw.last_earn?N(nw.last_earn):'--','','לפי קפיצת מחיר בנפח חריג')}${kv('דוח הבא (משוער)',nw.next_earn?N(nw.next_earn):'--',earnSoon?'dn':'',nw.days_to!=null?`בעוד ${nw.days_to} ימי מסחר, הערכה ±שבוע`:'')}</div></div>
    <div class="news">${nw.items.map(i=>`<div class="nwi"><span class="dot ${i.tone>0?'bull':(i.tone<0?'bear':'neutral')}"></span><div><a href="${/^https?:\/\//i.test(i.url||'')?esc(i.url):'#'}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(i.h)}</a><div class="mut" style="font-size:12px"><bdi dir="ltr">${i.t}</bdi> · ${esc(i.src)}</div></div></div>`).join('')||'<div class="msg">אין כתבות</div>'}</div></section>`:''}
   <section class="card sec"><h2>למה המספרים לא "בטוחים"</h2>
-   <p class="note">בבדיקה על 5 שנים של נתונים, המודל לטווח קצר היה צמוד ל-50%: הוא לא מבדיל באופן אמין בין ימים טובים לרעים (AUC ${N(a.stats.auc)}, 0.50 = הטלת מטבע). לכן ההסתברות לימים הקרובים קרובה לממוצע, וזה המצב האמיתי ולא תקלה. הציון הכולל הוא סיכום מסודר של הנתונים שמוצגים כאן, לא תחזית מוכחת ולא ייעוץ.</p></section>`;
+   <p class="note">בבדיקה על 5 שנים של נתונים, המודל לטווח קצר היה צמוד ל-50%: הוא לא מבדיל באופן אמין בין ימים טובים לרעים (כמעט כמו הטלת מטבע). לכן ההסתברות לימים הקרובים קרובה לממוצע, וזה המצב האמיתי ולא תקלה. הציון הכולל הוא סיכום מסודר של הנתונים שמוצגים כאן, לא תחזית מוכחת ולא ייעוץ.</p></section>`;
   drawDash(c);attachSel(c);initSel(c);
 }
 let SEL=null,CUR=null,DRAG=false;
