@@ -137,3 +137,23 @@ def test_tech_panel_rsi_is_wilder_like_the_chart(A):
     items = items if isinstance(items, list) else items.get("items", [])
     row = next(i for i in items if i["title"] == "RSI (14)")
     assert row["value"] == f"{100 - 100 / (1 + g / l_):.0f}"
+
+
+def test_sec_quarters_derive_q4_and_stay_point_in_time(tmp_path, monkeypatch):
+    """Q4 = annual minus the three quarters inside it; a quarter is invisible before its filing date."""
+    import pandas as pd
+    import sec_q
+    f = lambda s, e, v, filed, form="10-Q": {"start": s, "end": e, "val": v, "filed": filed, "form": form}
+    rev = [f("2024-01-01", "2024-03-31", 10, "2024-05-01"), f("2024-04-01", "2024-06-30", 11, "2024-08-01"),
+           f("2024-07-01", "2024-09-30", 12, "2024-11-01"), f("2024-01-01", "2024-12-31", 50, "2025-02-20", "10-K"),
+           f("2025-01-01", "2025-03-31", 15, "2025-05-01")]
+    d = sec_q.extract({"facts": {"us-gaap": {"Revenues": {"units": {"USD": rev}}}}})
+    assert list(d.end) == ["2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31"]
+    assert d.set_index("end").loc["2024-12-31", "rev"] == 17          # 50 - 10 - 11 - 12
+    assert d.set_index("end").loc["2024-12-31", "filed"] == "2025-02-20"
+    d.insert(0, "sym", "XYZ")
+    monkeypatch.setattr(sec_q, "_cache", d)
+    q = sec_q.quarters("XYZ", asof="2025-04-30")
+    assert q[0]["end"] == "2024-12-31"                                  # Q1 2025 not filed yet
+    q = sec_q.quarters("XYZ", asof="2025-05-02")
+    assert q[0]["end"] == "2025-03-31" and abs(q[0]["rev_yoy"] - 0.5) < 1e-9   # 15 vs 10 a year earlier

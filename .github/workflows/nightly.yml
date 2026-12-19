@@ -40,6 +40,12 @@ jobs:
         run: |
           pip install pytest
           python -m pytest probchart/test_stock_prob.py probchart/test_calib_live.py probchart/test_ci_checks.py probchart/test_page_calc.py probchart/test_live_record.py -q
+      - name: refresh SEC quarterly reports (Fridays, after-close run only)
+        if: steps.chk.outputs.ok == '1' && github.event.schedule == '45 21 * * 1-5'
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          if [ "$(date -u +%u)" = 5 ]; then python probchart/sec_q.py build || echo "::warning::SEC refresh failed, the old table stays"; fi
       - name: compute
         if: steps.chk.outputs.ok == '1'
         env:
@@ -67,7 +73,7 @@ jobs:
         run: |
           git config user.name "probchart-bot"
           git config user.email "probchart-bot@users.noreply.github.com"
-          git add probchart/live_log
+          git add probchart/live_log probchart/sec_quarterly.csv
           git diff --cached --quiet || (git commit -m "live record $(date -u +%F)" && git pull --rebase -q && git push)
       - name: render check (open the built site in a headless browser)
         if: steps.chk.outputs.ok == '1'

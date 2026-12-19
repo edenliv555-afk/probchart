@@ -153,6 +153,14 @@ def own_history(close, spy, sym=''):
 ETFS = {"SPY", "QQQ", "IWM", "DIA", "VOO", "VTI", "IVV", "XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB", "XLRE", "XLC", "SMH", "SOXX", "ARKK", "TLT", "GLD", "SLV", "EEM", "EFA", "VEA", "VWO", "HYG", "LQD", "TQQQ", "SQQQ", "SPXL", "UPRO", "SOXL", "USO", "UVXY", "VXX", "VGT", "IBB", "XBI", "KRE", "XOP"}
 
 
+def _quarters(sym):
+    try:
+        import sec_q
+        return sec_q.quarters(sym)
+    except Exception:
+        return None
+
+
 def analyze_long(sym, df, spy, price):
     """df: price history (Close/High/Low...), spy: market close series."""
     c = df["Close"]
@@ -240,4 +248,5 @@ def analyze_long(sym, df, spy, price):
             "mom_tier": None if mt is None else ["נמוך", "בינוני", "גבוה"][mt],
             "label": label, "why": why, "pts": pts, "is_index": is_index,
             "market_base": next((x["up"] for x in similar if x["h"] == "12 חודשים" and x["group"] == "כל המניות"), None),
-            "similar_note": "מחושב על 2022-09 עד 2024-07 בלבד (נתוני TRAIN), חפיפה גבוהה בין תצפיות ומשטר שוק אחד" if similar else ""}
+            "similar_note": "מחושב על 2022-09 עד 2024-07 בלבד (נתוני TRAIN), חפיפה גבוהה בין תצפיות ומשטר שוק אחד" if similar else "",
+            "q": _quarters(sym)}  # SEC quarterly reports, display only (not in the lean score)
